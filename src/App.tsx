@@ -8,6 +8,7 @@ import { AuthPage } from '@/pages/AuthPage';
 // one chunk per screen: the login page loads only what it needs
 const ChatPage = lazy(() => import('@/pages/ChatPage'));
 const UsagePage = lazy(() => import('@/pages/UsagePage'));
+const AdvisorPage = lazy(() => import('@/pages/AdvisorPage'));
 const AccountPage = lazy(() => import('@/pages/AccountPage'));
 const PendingPage = lazy(() => import('@/pages/PendingPage'));
 const AdminOverviewPage = lazy(() => import('@/pages/admin/AdminOverviewPage'));
@@ -17,6 +18,7 @@ const AdminQualityPage = lazy(() => import('@/pages/admin/AdminQualityPage'));
 const AdminSettingsPage = lazy(() => import('@/pages/admin/AdminSettingsPage'));
 const AdminExperimentsPage = lazy(() => import('@/pages/admin/AdminExperimentsPage'));
 const AdminRunsPage = lazy(() => import('@/pages/admin/AdminRunsPage'));
+const AdminDataPage = lazy(() => import('@/pages/admin/AdminDataPage'));
 
 export function App() {
   const { state } = useAuth();
@@ -41,6 +43,7 @@ export function App() {
         <Route index element={page(active ? <ChatPage /> : <PendingPage />)} />
         <Route path="c/:conversationId" element={active ? page(<ChatPage />) : <Navigate to="/" replace />} />
         <Route path="usage" element={active ? page(<UsagePage />) : <Navigate to="/" replace />} />
+        <Route path="advisor" element={active ? page(<AdvisorPage />) : <Navigate to="/" replace />} />
         <Route path="account" element={page(<AccountPage />)} />
         {isAdmin(me) && <Route path="admin" element={page(<AdminOverviewPage />)} />}
         {isAdmin(me) && <Route path="admin/users" element={page(<AdminUsersPage />)} />}
@@ -49,6 +52,7 @@ export function App() {
         {isAdmin(me) && <Route path="admin/settings" element={page(<AdminSettingsPage />)} />}
         {isAdmin(me) && <Route path="admin/experiments" element={page(<AdminExperimentsPage />)} />}
         {isAdmin(me) && <Route path="admin/runs" element={page(<AdminRunsPage />)} />}
+        {isAdmin(me) && <Route path="admin/data" element={page(<AdminDataPage />)} />}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

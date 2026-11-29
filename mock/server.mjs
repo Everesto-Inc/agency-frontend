@@ -175,6 +175,63 @@ const send = (res, status, body) => {
 const fail = (res, status, code, message) => send(res, status, { error: { code, message, request_id: null, details: null } });
 const body = req => new Promise(r => { let s = ''; req.on('data', c => (s += c)); req.on('end', () => { try { r(JSON.parse(s || '{}')); } catch { r({}); } }); });
 
+
+// ---- guided advisor (canned steps: must-know → one refining question → result), profile, admin data -------------
+const ADV = new Map();      // session id → { email, stage, answers }
+const PROFILE = new Map();  // email → Map(key → { domain, key, value, source, updated_at })
+const MUST = {
+  title: 'Find your electric car', intro: 'A few quick questions — one click each.', stage: 'must_know', candidates_left: 64,
+  questions: [
+    { key: 'budget', label: 'Budget for the new car?', help: 'The list price in France, before any bonus.', options: [
+      { id: 'lt20', label: 'under €20,000' }, { id: 'b20_30', label: '€20,000–30,000' }, { id: 'b30_40', label: '€30,000–40,000' },
+      { id: 'gt40', label: 'over €40,000' }, { id: 'unknown', label: "I don't know yet" }] },
+    { key: 'km_per_year', label: 'How much do you drive per year?', help: '', options: [
+      { id: 'lt8', label: 'under 8,000 km' }, { id: 'k8_15', label: '8,000–15,000 km' }, { id: 'k15_25', label: '15,000–25,000 km' },
+      { id: 'gt25', label: 'over 25,000 km' }, { id: 'unknown', label: "I don't know" }] },
+    { key: 'home_charging', label: 'Can you charge at home or at work?', help: '', options: [
+      { id: 'home', label: 'At home' }, { id: 'work', label: 'At work' }, { id: 'neither', label: 'Neither' }, { id: 'unknown', label: 'Not sure yet' }] },
+  ],
+};
+const REFINE = {
+  title: 'Find your electric car', intro: '23 cars fit so far — one question to narrow it down.', stage: 'refine', candidates_left: 23,
+  questions: [{ key: 'body_type', label: 'What kind of car?', help: '', options: [
+    { id: 'city', label: 'Small city car', cars: 6 }, { id: 'family', label: 'Family car / estate', cars: 9 },
+    { id: 'suv', label: 'SUV', cars: 8 }, { id: 'any', label: 'No preference' }] }],
+};
+const RESULT = (answers) => ({
+  candidates_left: 8,
+  shortlist: [
+    { entity: 'renault|5 e-tech', name: 'Renault 5 E-Tech', facts: { price_fr: 27990, range_km: 410, dc_kw: 100, consumption_kwh_100km: 14.9, body_type: 'city', factory_country: 'FR', year: 2025 },
+      unknown: [], annual_energy_eur: 562, why: ['€20,000–30,000', 'Small city car'] },
+    { entity: 'citroen|e-c3', name: 'Citroën ë-C3', facts: { price_fr: 23300, range_km: 320, dc_kw: 100, consumption_kwh_100km: 16.5, body_type: 'city', factory_country: 'SK', year: 2025 },
+      unknown: [], annual_energy_eur: 622, why: ['€20,000–30,000', 'Small city car'] },
+    { entity: 'leapmotor|t03', name: 'Leapmotor T03', facts: { range_km: 265, dc_kw: 48, consumption_kwh_100km: 15.8, body_type: 'city', year: 2025 },
+      unknown: ['price_fr'], annual_energy_eur: 596, why: ['Small city car'] },
+  ],
+  answers: Object.entries(answers).map(([k, v]) => ({ question: OPTIONS[k]?.label ?? k, source: v === 'unknown' ? 'default' : 'form',
+    answer: OPTIONS[k]?.options.find(o => o.id === v)?.label ?? v })),
+  assumptions: ['Costs use 15,000 km per year (the middle of your range).', 'Electricity 0.2516 €/kWh (Eurostat); public charging costs more and is not included.',
+    "Some values aren't known yet for some cars — they are being looked up; those cars were kept rather than hidden."],
+});
+const OPTIONS = Object.fromEntries([...MUST.questions, ...REFINE.questions].map(q => [q.key, q]));
+const VALUES = { lt20: { max: 20000 }, b20_30: { min: 20000, max: 30000 }, b30_40: { min: 30000, max: 40000 }, gt40: { min: 40000 },
+  lt8: { min: 4000, max: 8000 }, k8_15: { min: 8000, max: 15000 }, k15_25: { min: 15000, max: 25000 }, gt25: { min: 25000, max: 35000 } };
+const advStep = (sid, a) => a.stage === 'must' ? { session_id: sid, domain: 'ev', kind: 'form', form: MUST }
+  : a.stage === 'refine' ? { session_id: sid, domain: 'ev', kind: 'form', form: REFINE }
+  : { session_id: sid, domain: 'ev', kind: 'result', result: RESULT(a.answers) };
+const FACTS = [
+  { id: 1, domain: 'ev', entity: 'kia|ev3', field: 'factory_country', value: 'KR', unit: null, source_kind: 'open_data', source_name: 'Wikidata',
+    source_url: 'https://www.wikidata.org/wiki/Q125545236', quote: 'Wikidata Q125545236 (Kia EV3): location of creation Gwangmyeong, South Korea',
+    retrieved_at: ago(5), valid_until: ago(-24 * 365), status: 'needs_review', reviewed_by: null, reviewed_at: null, current: false },
+  { id: 2, domain: 'ev', entity: 'renault|zoe', field: 'body_type', value: 'family', unit: null, source_kind: 'official', source_name: 'ADEME Car Labelling',
+    source_url: 'https://data.ademe.fr/datasets/ademe-car-labelling', quote: 'ADEME Car Labelling — RENAULT ZOE (ZOE R135): Carrosserie BERLINE',
+    retrieved_at: ago(7), valid_until: ago(-24 * 700), status: 'needs_review', reviewed_by: null, reviewed_at: null, current: false },
+  { id: 3, domain: 'ev', entity: 'kia|ev3', field: 'body_type', value: 'suv', unit: null, source_kind: 'maker', source_name: 'kia.com',
+    source_url: 'https://www.kia.com/fr/', quote: 'Le Kia EV3, SUV 100 % électrique', retrieved_at: ago(30), valid_until: ago(-24 * 700),
+    status: 'verified', reviewed_by: null, reviewed_at: null, current: true },
+];
+const QUEUE_COUNTS = { queued: 12, running: 0, done: 84, failed: 9 };
+
 http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
   const p = u.pathname;
@@ -304,7 +361,60 @@ http.createServer(async (req, res) => {
   }
 
   // admin
+
+  // guided advisor + About you
+  if (m === 'POST' && p === '/api/v1/advisor/ev/sessions') {
+    const sid = randomBytes(16).toString('hex');
+    const saved = PROFILE.get(me.email);
+    const a = { email: me.email, stage: saved?.has('budget') ? 'refine' : 'must', answers: {} };
+    ADV.set(sid, a);
+    return send(res, 201, advStep(sid, a));
+  }
+  const adv = p.match(/^\/api\/v1\/advisor\/ev\/sessions\/([a-f0-9]{32})(\/answers)?$/);
+  if (adv) {
+    const a = ADV.get(adv[1]);
+    if (!a || a.email !== me.email) return fail(res, 404, 'NOT_FOUND', 'Advisor session not found or expired — start a new one');
+    if (m === 'POST' && adv[2]) {
+      const { answers = {}, skip = false } = await body(req);
+      Object.assign(a.answers, answers);
+      if (!PROFILE.has(me.email)) PROFILE.set(me.email, new Map());
+      for (const [k, v] of Object.entries(answers)) {
+        PROFILE.get(me.email).set(k, { domain: 'ev', key: k, value: v === 'unknown' ? { option: v, value: 13000, default: true } : { option: v, value: VALUES[v] ?? v },
+          source: v === 'unknown' ? 'default' : 'form', updated_at: new Date().toISOString() });
+      }
+      a.stage = skip || a.stage === 'refine' ? 'result' : 'refine';
+    }
+    return send(res, 200, advStep(adv[1], a));
+  }
+  if (p === '/api/v1/profile' && m === 'GET') return send(res, 200, [...(PROFILE.get(me.email)?.values() ?? [])]);
+  if (p === '/api/v1/profile' && m === 'DELETE') {
+    const key = u.searchParams.get('key');
+    if (key) PROFILE.get(me.email)?.delete(key); else PROFILE.delete(me.email);
+    return send(res, 204);
+  }
   if (p.startsWith('/api/v1/admin/') && me.role !== 'admin') return fail(res, 403, 'FORBIDDEN', 'Admins only');
+
+  // Admin → Data
+  if (m === 'GET' && p === '/api/v1/admin/data/queue') return send(res, 200, { counts: QUEUE_COUNTS });
+  if (m === 'GET' && p === '/api/v1/admin/data/review') return send(res, 200, FACTS.filter(f => f.status === 'needs_review'));
+  const rev = p.match(/^\/api\/v1\/admin\/data\/facts\/(\d+)\/review$/);
+  if (m === 'POST' && rev) {
+    const f = FACTS.find(x => x.id === Number(rev[1]));
+    if (!f) return fail(res, 404, 'NOT_FOUND', 'Fact not found');
+    const { decision } = await body(req);
+    Object.assign(f, { status: decision, reviewed_by: me.email, reviewed_at: new Date().toISOString(), current: decision === 'verified' });
+    return send(res, 200, { id: f.id, status: decision });
+  }
+  if (m === 'GET' && p === '/api/v1/admin/data/facts') {
+    const e = (u.searchParams.get('entity') ?? '').toLowerCase().split('|').map(x => x.trim()).join('|');
+    return send(res, 200, FACTS.filter(f => f.entity === e));
+  }
+  if (m === 'POST' && p === '/api/v1/admin/data/enqueue') {
+    const b = await body(req);
+    QUEUE_COUNTS.queued += 1;
+    return send(res, 202, { domain: b.domain, entity: (b.entity ?? '').toLowerCase(), field: b.field });
+  }
+
   // ---- admin: guardrails, quality, settings (in memory) ----
   if (m === 'GET' && p === '/api/v1/admin/guardrails') {
     const days = Number(u.searchParams.get('days') ?? 7);

@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import { FlaskConical, Gauge, Settings2, ShieldAlert, Shield, Timer, Users } from 'lucide-react';
+import { Database, FlaskConical, Gauge, Settings2, ShieldAlert, Shield, Timer, Users } from 'lucide-react';
 import { NavLink } from 'react-router';
 
 const TABS = [
@@ -10,6 +10,7 @@ const TABS = [
   { to: '/admin/quality', label: 'Quality', icon: Gauge },
   { to: '/admin/settings', label: 'Settings', icon: Settings2 },
   { to: '/admin/experiments', label: 'Experiments', icon: FlaskConical },
+  { to: '/admin/data', label: 'Data', icon: Database },
 ];
 
 /** The admin pages, as chips under the board header (one "Admin" item in the main nav). */

@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import { BarChart3, LogOut, MessageSquare, Moon, Shield, Sun, User } from 'lucide-react';
+import { BarChart3, Compass, LogOut, MessageSquare, Moon, Shield, Sun, User } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { NavLink, Outlet } from 'react-router';
 import { isActivated, isAdmin, useAuth, useMe } from '@/auth/AuthContext';
@@ -24,6 +24,7 @@ export function Layout() {
   const items: Item[] = [
     ...(isActivated(me) ? [
       { to: '/', label: 'Chat', icon: <MessageSquare className="size-5" />, end: true },
+      { to: '/advisor', label: 'Advisor', icon: <Compass className="size-5" /> },
       { to: '/usage', label: 'Usage', icon: <BarChart3 className="size-5" /> },
     ] : []),
     { to: '/account', label: 'Account', icon: <User className="size-5" /> },
