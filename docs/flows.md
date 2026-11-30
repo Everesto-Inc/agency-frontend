@@ -29,6 +29,29 @@ same request would use the same refresh token twice and the second would sign th
 **New accounts** get plan `none`: they can sign in, see *Waiting for activation*, change their password. An admin
 activates them in Admin → Users.
 
+### Sign-up: two steps, one request
+
+```mermaid
+flowchart LR
+  A["Step 1 · Your account<br/>email · password (strength meter)"] -->|Continue: checked in the browser| B["Step 2 · About you<br/>name · date of birth · occupation<br/>optional: school/company · country · interests · referral<br/>terms"]
+  B -->|"POST /auth/register<br/>{email, password, profile}"| S{server}
+  S -->|201: account + profile in ONE transaction| P[Waiting for activation]
+  S -->|409 email taken| A
+  S -->|422 on email / password| A
+  S -->|422 on a profile field| B
+```
+
+- Nothing is created until the last click: no half-filled accounts.
+- The rules live in the backend (`agency_platform.auth.profiles`); `src/lib/profile.ts` mirrors them for instant
+  feedback (names of any script, age ≥ 16, "other" needs words). Server errors come back with a `loc` and
+  `fieldErrors()` puts each one under its field — and on the right step.
+- The half-filled step 2 survives a reload (`sessionStorage`, never the password). The country is pre-selected from
+  the browser's language (`fr-FR` → France).
+- **Older accounts** (created before the form) have `me.profile = null`: `App.tsx` shows *One more thing — who are
+  you?* once (`POST /auth/me/profile`), then the app. Service accounts are never asked.
+- The profile is edited in Account → **You** (`PUT /auth/me/profile`), shown in the sidebar ("Jacer Khadka") and
+  greets the user: *Good evening, Jacer* (`greetingFor`). It comes with `GET /auth/me` — no extra request, no cache.
+
 ## 2. Ask a question (streamed answer)
 
 ```mermaid

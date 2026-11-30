@@ -1,19 +1,24 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, Trash2 } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { Download, Pencil, Trash2 } from 'lucide-react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { api, unwrap } from '@/api/client';
 import { messageOf } from '@/api/errors';
 import { isAdmin, useAuth, useMe } from '@/auth/AuthContext';
 import { Alert, Board, BoardHeader, Button, Card, Input, Label, List } from '@/components/ui';
 import { preferenceLabel, preferenceText } from '@/lib/advisor';
+import { ProfileForm } from '@/components/ProfileForm';
+import {
+  countries, draftOf, fieldErrors, toProfileFields, USE_CASES, validateProfile, type Draft, type Errors,
+} from '@/lib/profile';
 
 export default function AccountPage() {
   const me = useMe();
   return (
     <>
-      <BoardHeader title="Account" sub={me.email} />
+      <BoardHeader title="Account" sub={me.profile ? `${me.profile.first_name} ${me.profile.last_name} · ${me.email}` : me.email} />
       <Board>
-        <List title="Profile">
+        {me.profile && <List title="You"><ProfileCard /></List>}
+        <List title="Account">
           <Card labels={['blue']}>
             <dl className="space-y-2 text-sm">
               <Row k="Email"><span className="break-all">{me.email}</span></Row>
@@ -28,6 +33,71 @@ export default function AccountPage() {
         <List title="Your data"><ExportCard /></List>
       </Board>
     </>
+  );
+}
+
+/** Who you are (sign-up form): read, then Edit → the same form as at sign-up → PUT /auth/me/profile. */
+function ProfileCard() {
+  const me = useMe();
+  const { reloadMe } = useAuth();
+  const p = me.profile!;
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState<Draft>(() => draftOf(p));
+  const [errors, setErrors] = useState<Errors>({});
+  const [general, setGeneral] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const country = useMemo(() => countries().find(c => c.code === p.country)?.name, [p.country]);
+
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    const err = validateProfile(draft);
+    setErrors(err); setGeneral(null);
+    if (Object.keys(err).length) return;
+    setBusy(true);
+    try {
+      await unwrap(api.PUT('/api/v1/auth/me/profile', { body: toProfileFields(draft) }));
+      await reloadMe();
+      setEditing(false);
+    } catch (ex) {
+      const f = fieldErrors(ex);
+      if (Object.keys(f).length) setErrors(f); else setGeneral(messageOf(ex));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (editing) {
+    return (
+      <Card labels={['green']}>
+        <form onSubmit={save} className="space-y-4" noValidate>
+          <ProfileForm draft={draft} onChange={setDraft} errors={errors} optionalOpen />
+          {general && <Alert>{general}</Alert>}
+          <div className="flex gap-2">
+            <Button type="submit" busy={busy} className="flex-1">Save</Button>
+            <button type="button" onClick={() => { setEditing(false); setDraft(draftOf(p)); setErrors({}); }}
+              className="rounded-lg px-4 text-sm font-semibold hover:bg-black/5 dark:hover:bg-white/10">Cancel</button>
+          </div>
+        </form>
+      </Card>
+    );
+  }
+  return (
+    <Card labels={['green']}>
+      <dl className="space-y-2 text-sm">
+        <Row k="Name">{p.first_name} {p.last_name}</Row>
+        <Row k="Born">{new Date(`${p.date_of_birth}T00:00:00Z`).toLocaleDateString(undefined, { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' })}</Row>
+        <Row k="Occupation">{p.occupation === 'other' ? p.occupation_other : p.occupation_label}</Row>
+        {p.organization && <Row k={p.occupation === 'student' ? 'School' : 'Organisation'}>{p.organization}</Row>}
+        {country && <Row k="Country">{country}</Row>}
+        {(p.use_cases?.length ?? 0) > 0 && (
+          <Row k="Interested in">{p.use_cases!.map(u => USE_CASES.find(x => x.value === u)?.label ?? u).join(', ')}</Row>
+        )}
+      </dl>
+      <button type="button" onClick={() => setEditing(true)}
+        className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-brand hover:underline">
+        <Pencil className="size-3.5" aria-hidden /> Edit
+      </button>
+    </Card>
   );
 }
 

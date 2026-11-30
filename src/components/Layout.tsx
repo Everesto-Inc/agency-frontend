@@ -129,11 +129,11 @@ function Sidebar({ collapsed, onToggle, onClose }: { collapsed?: boolean; onTogg
       <div className={clsx('flex shrink-0 items-center gap-1 border-t border-line p-2', collapsed && 'flex-col')}>
         <Link to="/account" title={me.email} className={clsx('flex min-w-0 items-center gap-2.5 rounded-lg p-1.5 hover:bg-black/5 dark:hover:bg-white/5', !collapsed && 'flex-1')}>
           <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-ink text-sm font-medium text-surface">
-            {me.email.slice(0, 1).toUpperCase()}
+            {(me.profile?.first_name ?? me.email).slice(0, 1).toUpperCase()}
           </span>
           {!collapsed && (
             <span className="min-w-0 leading-tight">
-              <span className="block truncate text-sm font-medium">{me.email}</span>
+              <span className="block truncate text-sm font-medium">{me.profile ? `${me.profile.first_name} ${me.profile.last_name}` : me.email}</span>
               <span className="block truncate text-xs text-muted">{me.plan_display_name}{isAdmin(me) ? ' · admin' : ''}</span>
             </span>
           )}

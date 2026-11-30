@@ -7,6 +7,8 @@ import remarkGfm from 'remark-gfm';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router';
 import { api, unwrap, type Schemas } from '@/api/client';
+import { useMe } from '@/auth/AuthContext';
+import { greetingFor } from '@/lib/profile';
 import { streamChat, type ChatEvent } from '@/api/chatStream';
 import { messageOf } from '@/api/errors';
 import { CONVERSATIONS_KEY } from '@/components/ChatHistory';
@@ -64,6 +66,7 @@ export function modelsOf(v: unknown): ModelUse[] {
 const newSession = () => crypto.randomUUID().replace(/-/g, '').slice(0, 24);
 
 export default function ChatPage() {
+  const me = useMe();
   const { conversationId } = useParams();
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -241,7 +244,7 @@ export default function ChatPage() {
     return (
       <div className="mx-auto flex min-h-[calc(100dvh-3.5rem)] w-full max-w-2xl flex-col justify-center px-4 py-10 md:min-h-dvh">
         <h1 className="mb-8 flex items-center justify-center gap-3 text-center font-serif text-3xl text-ink sm:text-[40px]">
-          <Logo className="size-8 shrink-0 sm:size-9" /> {greeting()}
+          <Logo className="size-8 shrink-0 sm:size-9" /> {greetingFor(me.profile?.first_name)}
         </h1>
         {composer}
         <QuestionsLeft me={quota.data} />
@@ -322,10 +325,6 @@ function QuestionsLeft({ me }: { me?: Schemas['Me'] }) {
   return text ? <p className="mt-2 text-center text-xs text-muted">{text}</p> : null;
 }
 
-function greeting(now = new Date()) {
-  const h = now.getHours();
-  return h < 5 ? 'Up late?' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
-}
 
 type Topic = { topic: string; display_name: string; description?: string | null; entitled: boolean };
 

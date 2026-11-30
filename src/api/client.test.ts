@@ -64,7 +64,7 @@ describe('unwrap', () => {
 
   it("turns an API refusal into the server's message (the body is read only once)", async () => {
     vi.stubGlobal('fetch', vi.fn(async () => json(409, { error: { code: 'CONFLICT', message: 'Email already registered' } })));
-    const err = await unwrap(api.POST('/api/v1/auth/register', { body: { email: 'a@b.io', password: 'x'.repeat(10) } })).catch(e => e);
+    const err = await unwrap(api.POST('/api/v1/auth/register', { body: { email: 'a@b.io', password: 'x'.repeat(10), profile: { first_name: 'A', last_name: 'B', date_of_birth: '1990-01-01', occupation: 'student', accept_terms: true } } })).catch(e => e);
     expect(err).toBeInstanceOf(ApiError);
     expect([err.status, err.code, err.message]).toEqual([409, 'CONFLICT', 'Email already registered']);
   });

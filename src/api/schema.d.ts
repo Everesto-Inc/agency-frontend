@@ -1005,7 +1005,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** My account, plan and questions left today */
+        /**
+         * My account, plan and questions left today
+         * @description One read of the profile per page load (not cached: personal data stays out of Redis).
+         */
         get: operations["me"];
         put?: never;
         post?: never;
@@ -1053,6 +1056,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/me/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Edit my profile */
+        put: operations["update_profile"];
+        /**
+         * Add my profile (accounts from before sign-up asked for one)
+         * @description Once per account, with the terms accepted. Sending it again changes nothing (use PUT to edit).
+         */
+        post: operations["create_profile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/refresh": {
         parameters: {
             query?: never;
@@ -1085,7 +1109,8 @@ export interface paths {
         put?: never;
         /**
          * Create an account
-         * @description New accounts start on the signup plan from config/plans.yaml. Returns tokens right away.
+         * @description New accounts start on the signup plan from config/plans.yaml (usually `none`: an admin activates them).
+         *     The person's profile (name, date of birth, occupation…) is saved in the same transaction. Returns tokens.
          */
         post: operations["register"];
         delete?: never;
@@ -1336,11 +1361,18 @@ export interface components {
             } | null;
             /**
              * Preferences
-             * @description The 'About you' profile
+             * @description The 'About you' answers
              */
             preferences?: {
                 [key: string]: unknown;
             }[];
+            /**
+             * Profile
+             * @description Name, date of birth, occupation… (sign-up form)
+             */
+            profile?: {
+                [key: string]: unknown;
+            } | null;
             /**
              * Runs
              * @description Every run: prompt, answer, tokens, cost, feedback
@@ -1364,6 +1396,8 @@ export interface components {
         };
         /** AccountSummary */
         AccountSummary: {
+            /** Country */
+            country?: string | null;
             /**
              * Created At
              * Format: date-time
@@ -1381,6 +1415,11 @@ export interface components {
             effective_question_limit: number | null;
             /** Email */
             email: string;
+            /**
+             * First Name
+             * @description null = no profile (service accounts, older accounts)
+             */
+            first_name?: string | null;
             /** Id */
             id: string;
             /**
@@ -1388,6 +1427,14 @@ export interface components {
              * @description false = deactivated by an admin (can't sign in)
              */
             is_active: boolean;
+            /** Last Name */
+            last_name?: string | null;
+            /** Occupation */
+            occupation?: string | null;
+            /** Occupation Other */
+            occupation_other?: string | null;
+            /** Organization */
+            organization?: string | null;
             /**
              * Plan
              * @description 'none' = waiting for activation by an admin
@@ -1823,16 +1870,6 @@ export interface components {
             pinned?: boolean | null;
             /** Title */
             title?: string | null;
-        };
-        /** Credentials */
-        Credentials: {
-            /**
-             * Email
-             * Format: email
-             */
-            email: string;
-            /** Password */
-            password: string;
         };
         /** DailyPoint */
         DailyPoint: {
@@ -2440,6 +2477,8 @@ export interface components {
             plan: string;
             /** Plan Display Name */
             plan_display_name: string;
+            /** @description Who you are; null = not filled in yet (older accounts) */
+            profile?: components["schemas"]["ProfileOut"] | null;
             /**
              * Questions Today
              * @description Answered questions today (UTC)
@@ -2674,6 +2713,154 @@ export interface components {
             /** Value */
             value: unknown;
         };
+        /**
+         * ProfileFields
+         * @description Everything the person can edit later (Account → Profile).
+         */
+        ProfileFields: {
+            /**
+             * Country
+             * @description ISO 3166-1 alpha-2, e.g. FR (optional)
+             */
+            country?: string | null;
+            /**
+             * Date Of Birth
+             * Format: date
+             * @description At least 16 years old
+             * @example 1996-04-12
+             */
+            date_of_birth: string;
+            /**
+             * First Name
+             * @description Shown in the greeting: “Good evening, <first name>”
+             * @example Jacer
+             */
+            first_name: string;
+            /**
+             * Last Name
+             * @example Khadka
+             */
+            last_name: string;
+            /**
+             * Occupation
+             * @enum {string}
+             */
+            occupation: "student" | "software_it" | "engineering" | "business_finance" | "healthcare" | "education" | "other";
+            /**
+             * Occupation Other
+             * @description Required when occupation = other
+             */
+            occupation_other?: string | null;
+            /**
+             * Organization
+             * @description Company or school (optional)
+             */
+            organization?: string | null;
+            /**
+             * Referral
+             * @description How they heard of us (optional)
+             */
+            referral?: ("friend" | "search" | "social" | "work_school" | "event" | "other") | null;
+            /**
+             * Use Cases
+             * @description What they want help with (optional)
+             */
+            use_cases?: ("ev" | "shopping" | "finance" | "other")[];
+        };
+        /**
+         * ProfileIn
+         * @description Sign-up / first completion: the terms must be accepted once.
+         */
+        ProfileIn: {
+            /**
+             * Accept Terms
+             * @description Must be true: terms of use and privacy notice accepted
+             * @constant
+             */
+            accept_terms: true;
+            /**
+             * Country
+             * @description ISO 3166-1 alpha-2, e.g. FR (optional)
+             */
+            country?: string | null;
+            /**
+             * Date Of Birth
+             * Format: date
+             * @description At least 16 years old
+             * @example 1996-04-12
+             */
+            date_of_birth: string;
+            /**
+             * First Name
+             * @description Shown in the greeting: “Good evening, <first name>”
+             * @example Jacer
+             */
+            first_name: string;
+            /**
+             * Last Name
+             * @example Khadka
+             */
+            last_name: string;
+            /**
+             * Occupation
+             * @enum {string}
+             */
+            occupation: "student" | "software_it" | "engineering" | "business_finance" | "healthcare" | "education" | "other";
+            /**
+             * Occupation Other
+             * @description Required when occupation = other
+             */
+            occupation_other?: string | null;
+            /**
+             * Organization
+             * @description Company or school (optional)
+             */
+            organization?: string | null;
+            /**
+             * Referral
+             * @description How they heard of us (optional)
+             */
+            referral?: ("friend" | "search" | "social" | "work_school" | "event" | "other") | null;
+            /**
+             * Use Cases
+             * @description What they want help with (optional)
+             */
+            use_cases?: ("ev" | "shopping" | "finance" | "other")[];
+        };
+        /** ProfileOut */
+        ProfileOut: {
+            /** Country */
+            country: string | null;
+            /**
+             * Date Of Birth
+             * Format: date
+             */
+            date_of_birth: string;
+            /** First Name */
+            first_name: string;
+            /** Last Name */
+            last_name: string;
+            /**
+             * Occupation
+             * @enum {string}
+             */
+            occupation: "student" | "software_it" | "engineering" | "business_finance" | "healthcare" | "education" | "other";
+            /** Occupation Label */
+            occupation_label: string;
+            /** Occupation Other */
+            occupation_other: string | null;
+            /** Organization */
+            organization: string | null;
+            /** Referral */
+            referral: string | null;
+            /**
+             * Terms Accepted At
+             * Format: date-time
+             */
+            terms_accepted_at: string;
+            /** Use Cases */
+            use_cases: string[];
+        };
         /** QuestionLimit */
         QuestionLimit: {
             /**
@@ -2717,6 +2904,18 @@ export interface components {
         RefreshBody: {
             /** Refresh Token */
             refresh_token: string;
+        };
+        /** RegisterBody */
+        RegisterBody: {
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+            /** Password */
+            password: string;
+            /** @description Who you are — saved with the account in one transaction */
+            profile: components["schemas"]["ProfileIn"];
         };
         /** ResultOut */
         ResultOut: {
@@ -6937,6 +7136,117 @@ export interface operations {
             };
         };
     };
+    update_profile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileFields"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileOut"];
+                };
+            };
+            /** @description Missing, invalid or expired access token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation error: details.errors lists the offending fields */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limit or daily quota reached (codes RATE_LIMITED / QUOTA_EXCEEDED); see the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_profile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileOut"];
+                };
+            };
+            /** @description Missing, invalid or expired access token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation error: details.errors lists the offending fields */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limit or daily quota reached (codes RATE_LIMITED / QUOTA_EXCEEDED); see the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     refresh_tokens: {
         parameters: {
             query?: never;
@@ -6997,7 +7307,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Credentials"];
+                "application/json": components["schemas"]["RegisterBody"];
             };
         };
         responses: {

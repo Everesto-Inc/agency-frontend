@@ -1,6 +1,6 @@
 import { lazy, Suspense, type ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
-import { isActivated, isAdmin, useAuth } from '@/auth/AuthContext';
+import { isActivated, isAdmin, needsProfile, useAuth } from '@/auth/AuthContext';
 import { Layout } from '@/components/Layout';
 import { Spinner } from '@/components/ui';
 import { AuthPage } from '@/pages/AuthPage';
@@ -11,6 +11,7 @@ const UsagePage = lazy(() => import('@/pages/UsagePage'));
 const AdvisorPage = lazy(() => import('@/pages/AdvisorPage'));
 const AccountPage = lazy(() => import('@/pages/AccountPage'));
 const PendingPage = lazy(() => import('@/pages/PendingPage'));
+const CompleteProfilePage = lazy(() => import('@/pages/CompleteProfilePage'));
 const AdminOverviewPage = lazy(() => import('@/pages/admin/AdminOverviewPage'));
 const AdminUsersPage = lazy(() => import('@/pages/admin/AdminUsersPage'));
 const AdminGuardrailsPage = lazy(() => import('@/pages/admin/AdminGuardrailsPage'));
@@ -37,6 +38,7 @@ export function App() {
   const me = state.me;
   const active = isActivated(me);
   const page = (el: ReactNode) => <Suspense fallback={<Spinner />}>{el}</Suspense>;
+  if (needsProfile(me)) return page(<CompleteProfilePage />);   // older accounts: "who are you?" once, then the app
   return (
     <Routes>
       <Route element={<Layout />}>

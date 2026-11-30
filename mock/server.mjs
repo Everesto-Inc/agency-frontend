@@ -28,6 +28,30 @@ add('leo.martin@mail.com', 'none', 'user', true, day(25));
 add('evals@agency.internal', 'internal', 'service', true, day(2));
 add('spam@bot.xyz', 'none', 'user', false, day(21));
 
+// sign-up profiles (leo.martin = an older account without one → the app asks "who are you?" once)
+const OCC = { student: 'Student', software_it: 'Software & IT', engineering: 'Engineering', business_finance: 'Business & finance',
+  healthcare: 'Healthcare', education: 'Education', other: 'Other' };
+const setProfile = (email, p) => {
+  users.get(email).profile = { occupation_other: null, organization: null, country: null, use_cases: [], referral: null,
+    terms_accepted_at: new Date().toISOString(), ...p, occupation_label: OCC[p.occupation] ?? p.occupation };
+};
+setProfile('admin@everesto.live', { first_name: 'Jacer', last_name: 'Khadka', date_of_birth: '1994-03-08', occupation: 'software_it', country: 'FR' });
+setProfile('maya@example.com', { first_name: 'Maya', last_name: 'Laurent', date_of_birth: '2003-06-21', occupation: 'student', organization: 'Sorbonne Université', country: 'FR', use_cases: ['ev'] });
+setProfile('jules@shop.fr', { first_name: 'Jules', last_name: 'Moreau', date_of_birth: '1988-11-02', occupation: 'business_finance', organization: 'Boutique Moreau', country: 'FR' });
+setProfile('nora@startup.io', { first_name: 'Nora', last_name: 'Haddad', date_of_birth: '1999-01-15', occupation: 'engineering', organization: 'Volta Labs', country: 'DE', use_cases: ['ev', 'finance'] });
+setProfile('spam@bot.xyz', { first_name: 'Free', last_name: 'Money', date_of_birth: '1990-01-01', occupation: 'other', occupation_other: 'Prize winner' });
+const AGE_MIN = 16;
+const profileErrors = p => {
+  const errs = [];
+  const name = /^\p{L}+(?:[ '’.-]\p{L}+)*\.?$/u;
+  for (const k of ['first_name', 'last_name']) if (!name.test((p?.[k] ?? '').trim())) errs.push({ loc: ['body', 'profile', k], msg: 'Value error, use letters only (spaces, hyphens and apostrophes are fine)' });
+  const born = new Date(`${p?.date_of_birth}T00:00:00Z`);
+  const age = (Date.now() - born.getTime()) / (365.25 * 864e5);
+  if (Number.isNaN(age) || age < AGE_MIN) errs.push({ loc: ['body', 'profile', 'date_of_birth'], msg: `Value error, you must be at least ${AGE_MIN} to create an account` });
+  if (!OCC[p?.occupation]) errs.push({ loc: ['body', 'profile', 'occupation'], msg: 'Input should be a known occupation' });
+  return errs;
+};
+
 const PLAN_NAMES = { none: 'No subscription', free: 'Free', pro: 'Pro', internal: 'Internal' };
 const TOPICS = [
   { topic: 'ev_research', display_name: 'EV Helper', description: 'Range, charging and real cost of electric cars', framework: 'crewai', plans: ['free', 'pro', 'internal'] },
@@ -37,7 +61,7 @@ const TOPICS = [
 const meOf = u => ({
   id: u.id, email: u.email, role: u.role, plan: u.plan, plan_display_name: PLAN_NAMES[u.plan] ?? u.plan,
   entitled_topics: TOPICS.filter(t => t.plans.includes(u.plan)).map(t => t.topic), max_model_tier: u.plan === 'pro' ? 'high' : 'low',
-  daily_question_limit: limitOf(u), questions_today: u.questions_today,
+  daily_question_limit: limitOf(u), questions_today: u.questions_today, profile: u.profile ?? null,
 });
 
 // token = "mock." + base64(email) — fine for a fake
@@ -285,10 +309,14 @@ http.createServer(async (req, res) => {
     return send(res, 200, pairFor(acc));
   }
   if (m === 'POST' && p === '/api/v1/auth/register') {
-    const { email = '' } = await body(req);
+    const { email = '', profile } = await body(req);
     const e = email.toLowerCase();
+    const errs = profileErrors(profile);
+    if (errs.length) return send(res, 422, { error: { code: 'VALIDATION_ERROR', message: 'Invalid request', details: { errors: errs } } });
     if (users.has(e)) return fail(res, 409, 'CONFLICT', 'Email already registered');
-    add(e, 'none', 'user', true, day(25));
+    add(e, 'none', 'user', true, new Date().toISOString());
+    const { accept_terms: _t, ...fields } = profile;
+    setProfile(e, fields);
     return send(res, 201, pairFor(users.get(e)));
   }
   if (m === 'POST' && p === '/api/v1/auth/refresh') {
@@ -325,6 +353,16 @@ http.createServer(async (req, res) => {
 
   if (m === 'GET' && p === '/api/v1/auth/me') return send(res, 200, meOf(me));
   if (m === 'PUT' && p === '/api/v1/auth/me/password') return send(res, 204);
+  if ((m === 'POST' || m === 'PUT') && p === '/api/v1/auth/me/profile') {
+    const b = await body(req);
+    const errs = profileErrors(b);
+    if (errs.length) return send(res, 422, { error: { code: 'VALIDATION_ERROR', message: 'Invalid request', details: { errors: errs.map(x => ({ ...x, loc: ['body', x.loc[2]] })) } } });
+    if (m === 'PUT' && !me.profile) return fail(res, 404, 'NOT_FOUND', 'No profile yet');
+    const { accept_terms: _t, ...fields } = b;
+    if (m === 'POST' && me.profile) return send(res, 201, me.profile);
+    setProfile(me.email, { ...(me.profile ?? {}), ...fields });
+    return send(res, m === 'POST' ? 201 : 200, me.profile);
+  }
   if (m === 'GET' && p === '/api/v1/auth/me/export') return send(res, 200, { account: meOf(me), note: 'mock export' });
   if (m === 'GET' && p === '/api/v1/topics') {
     return send(res, 200, TOPICS.map(({ plans, ...t }) => ({ ...t, entitled: plans.includes(me.plan), run_path: '', docs_path: '', daily_request_limit: null })));
@@ -612,7 +650,9 @@ http.createServer(async (req, res) => {
   if (m === 'GET' && p === '/api/v1/admin/users') {
     const plan = u.searchParams.get('plan');
     return send(res, 200, [...users.values()].filter(x => !plan || x.plan === plan).sort((a, b) => b.created_at.localeCompare(a.created_at))
-      .map(x => ({ ...x, effective_question_limit: limitOf(x) })));
+      .map(({ profile, ...x }) => ({ ...x, effective_question_limit: limitOf(x), first_name: profile?.first_name ?? null,
+        last_name: profile?.last_name ?? null, occupation: profile?.occupation ?? null, occupation_other: profile?.occupation_other ?? null,
+        organization: profile?.organization ?? null, country: profile?.country ?? null })));
   }
   const target = p.match(/^\/api\/v1\/admin\/users\/([^/]+)\/(plan|password|disable|enable|question-limit)$/);
   if (target) {

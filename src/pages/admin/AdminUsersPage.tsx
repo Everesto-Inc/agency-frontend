@@ -7,10 +7,12 @@ import { AdminTabs } from '@/components/AdminTabs';
 import { useMe } from '@/auth/AuthContext';
 import { Alert, Board, BoardHeader, Button, Card, Label, List, Spinner } from '@/components/ui';
 import { date } from '@/lib/format';
+import { OCCUPATIONS } from '@/lib/profile';
 import { EmptyCard } from '../UsagePage';
 
 type Account = Schemas['AccountSummary'];
-const PLANS = ['free', 'pro'] as const; // config/plans.yaml (none = waiting, internal = service accounts)
+const PLANS = ['free', 'pro'] as const;
+const OCCUPATION_LABEL: Record<string, string> = Object.fromEntries(OCCUPATIONS.map(o => [o.value, o.label])); // config/plans.yaml (none = waiting, internal = service accounts)
 
 /** Accounts as a board: Waiting for activation → Active → Deactivated. */
 export default function AdminUsersPage() {
@@ -18,7 +20,8 @@ export default function AdminUsersPage() {
   const users = useQuery({ queryKey: ['admin-users'], queryFn: () => unwrap(api.GET('/api/v1/admin/users', { params: { query: { limit: 500 } } })) });
 
   const lists = useMemo(() => {
-    const all = (users.data ?? []).filter(u => u.email.toLowerCase().includes(q.trim().toLowerCase()));
+    const needle = q.trim().toLowerCase();
+    const all = (users.data ?? []).filter(u => `${u.email} ${u.first_name ?? ''} ${u.last_name ?? ''}`.toLowerCase().includes(needle));
     return {
       waiting: all.filter(u => u.is_active && u.plan === 'none'),
       active: all.filter(u => u.is_active && u.plan !== 'none'),
@@ -34,8 +37,8 @@ export default function AdminUsersPage() {
         action={
           <label className="flex h-9 items-center gap-2 rounded-lg bg-panel px-3 text-ink shadow-[var(--shadow-card)] focus-within:ring-2 focus-within:ring-brand/20">
             <Search className="size-4" aria-hidden />
-            <span className="sr-only">Filter by email</span>
-            <input value={q} onChange={e => setQ(e.target.value)} placeholder="Filter by email" className="w-44 bg-transparent text-sm placeholder:text-muted outline-none" />
+            <span className="sr-only">Filter by name or email</span>
+            <input value={q} onChange={e => setQ(e.target.value)} placeholder="Filter by name or email" className="w-44 bg-transparent text-sm placeholder:text-muted outline-none" />
           </label>
         }
       />
@@ -90,7 +93,16 @@ function UserCard({ u }: { u: Account }) {
   return (
     <Card labels={[u.is_active ? (waiting ? 'yellow' : 'green') : 'red', ...(u.role === 'admin' ? ['purple' as const] : [])]}>
       <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0 break-all font-semibold">{u.email}</div>
+        <div className="min-w-0">
+          {u.first_name && <div className="font-semibold">{u.first_name} {u.last_name}</div>}
+          <div className={u.first_name ? 'break-all text-xs text-muted' : 'break-all font-semibold'}>{u.email}</div>
+          {u.occupation && (
+            <div className="mt-0.5 text-xs text-muted">
+              {u.occupation === 'other' ? u.occupation_other : OCCUPATION_LABEL[u.occupation] ?? u.occupation}
+              {u.organization ? ` · ${u.organization}` : ''}{u.country ? ` · ${u.country}` : ''}
+            </div>
+          )}
+        </div>
         {u.is_active && (
           <button type="button" onClick={() => setMenu(m => !m)} aria-expanded={menu} aria-label={`Actions for ${u.email}`}
             className="-mr-1 -mt-1 inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted hover:bg-black/5 dark:hover:bg-white/10">

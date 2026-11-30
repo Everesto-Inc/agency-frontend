@@ -9,7 +9,7 @@ type State = { status: 'loading' } | { status: 'anonymous' } | { status: 'signed
 type Auth = {
   state: State;
   login: (email: string, password: string) => Promise<void>;
-  register: (email: string, password: string) => Promise<void>;
+  register: (email: string, password: string, profile: Schemas['ProfileIn']) => Promise<void>;
   logout: () => Promise<void>;
   reloadMe: () => Promise<void>;
 };
@@ -36,25 +36,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return tokens.onCleared(() => { qc.clear(); setState({ status: 'anonymous' }); });
   }, [loadMe, qc]);
 
-  const signIn = useCallback(async (path: '/api/v1/auth/login' | '/api/v1/auth/register', email: string, password: string) => {
-    const pair = await unwrap(path === '/api/v1/auth/login'
-      ? api.POST('/api/v1/auth/login', { body: { email, password } })
-      : api.POST('/api/v1/auth/register', { body: { email, password } }));
+  const start = useCallback(async (pair: Schemas['TokenPair']) => {
     tokens.set(pair.access_token, pair.refresh_token);
     await loadMe();
   }, [loadMe]);
 
   const value = useMemo<Auth>(() => ({
     state,
-    login: (e, p) => signIn('/api/v1/auth/login', e, p),
-    register: (e, p) => signIn('/api/v1/auth/register', e, p),
+    login: async (email, password) => start(await unwrap(api.POST('/api/v1/auth/login', { body: { email, password } }))),
+    register: async (email, password, profile) =>
+      start(await unwrap(api.POST('/api/v1/auth/register', { body: { email, password, profile } }))),
     logout: async () => {
       const rt = tokens.refresh();
       if (rt) await api.POST('/api/v1/auth/logout', { body: { refresh_token: rt } }).catch(() => undefined);
       tokens.clear();
     },
     reloadMe: loadMe,
-  }), [state, signIn, loadMe]);
+  }), [state, start, loadMe]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
@@ -73,4 +71,6 @@ export function useMe(): Me {
 }
 
 export const isActivated = (me: Me) => me.plan !== 'none';
+/** People fill in who they are once; service accounts never use the web app. */
+export const needsProfile = (me: Me) => !me.profile && me.role !== 'service';
 export const isAdmin = (me: Me) => me.role === 'admin';
