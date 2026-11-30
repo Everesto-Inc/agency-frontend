@@ -34,7 +34,7 @@ export default function AdminSettingsPage() {
             return (
               <button key={s.name} role="tab" aria-selected={current?.name === s.name} onClick={() => setName(s.name)}
                 className={clsx('inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold',
-                  current?.name === s.name ? 'bg-white text-ink' : 'bg-white/20 text-white hover:bg-white/30')}>
+                  current?.name === s.name ? 'chip-on' : 'chip-off')}>
                 {s.title}{n > 0 && <span className="rounded-full bg-orange-400 px-1.5 text-[11px] text-white">{n}</span>}
               </button>
             );

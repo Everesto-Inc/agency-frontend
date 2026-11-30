@@ -33,39 +33,37 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   };
 
   return (
-    <div className="board-bg min-h-dvh text-white">
+    <div className="min-h-dvh bg-surface text-ink">
       <header className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
         <Brand />
-        <Link to={isLogin ? '/register' : '/login'} className="rounded-lg bg-white/15 px-3 py-2 text-sm font-semibold hover:bg-white/25">
+        <Link to={isLogin ? '/register' : '/login'} className="rounded-lg px-3 py-2 text-sm font-medium text-ink/80 hover:bg-black/5 hover:text-ink dark:hover:bg-white/5">
           {isLogin ? 'Create account' : 'Sign in'}
         </Link>
       </header>
 
-      <main className="mx-auto grid max-w-6xl items-center gap-10 px-4 pb-12 pt-6 sm:px-6 md:grid-cols-[1.1fr_1fr] md:pt-12">
+      <main className="mx-auto grid max-w-6xl items-center gap-12 px-4 pb-12 pt-6 sm:px-6 md:grid-cols-[1.1fr_1fr] md:pt-16">
         <section>
-          <h1 className="text-4xl font-extrabold leading-tight tracking-tight sm:text-5xl">
+          <h1 className="font-serif text-4xl leading-[1.1] tracking-tight sm:text-[56px]">
             Ask once.<br />The right assistant answers.
           </h1>
-          <p className="mt-4 max-w-lg text-lg text-white/85">
+          <p className="mt-5 max-w-lg text-lg text-muted">
             One question box, several specialist AI assistants behind it. Every answer shows what it cost.
           </p>
-          {/* the assistants as a mini board */}
-          <div className="mt-8 hidden max-w-lg rounded-2xl bg-white/12 p-3 backdrop-blur-sm sm:block" aria-hidden>
-            <div className="mb-2 px-1 text-sm font-semibold text-white/90">Assistants</div>
-            <div className="grid gap-2">
-              {ASSISTANTS.map((a, i) => (
-                <div key={a.name} className="card p-3 text-ink" style={{ transform: `rotate(${[-0.6, 0.4, -0.2][i]}deg)` }}>
-                  <span className={`mb-1.5 block h-2 w-10 rounded-full ${a.color}`} />
-                  <div className="font-semibold">{a.name}</div>
-                  <div className="text-sm text-muted">{a.line}</div>
-                </div>
-              ))}
-            </div>
-          </div>
+          <ul className="mt-10 hidden max-w-lg divide-y divide-line border-y border-line sm:block" aria-label="Assistants">
+            {ASSISTANTS.map(a => (
+              <li key={a.name} className="flex gap-3 py-3.5">
+                <span className={`mt-2 size-2 shrink-0 rounded-full ${a.color}`} aria-hidden />
+                <span>
+                  <span className="block font-medium">{a.name}</span>
+                  <span className="block text-sm text-muted">{a.line}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
         </section>
 
-        <section className="card mx-auto w-full max-w-md p-6 text-ink shadow-[var(--shadow-lift)] sm:p-8">
-          <h2 className="text-2xl font-bold">{isLogin ? 'Welcome back' : 'Create your account'}</h2>
+        <section className="card mx-auto w-full max-w-md p-6 shadow-[var(--shadow-lift)] sm:p-8">
+          <h2 className="font-serif text-[28px]">{isLogin ? 'Welcome back' : 'Create your account'}</h2>
           <p className="mt-1 text-sm text-muted">
             {isLogin ? 'Sign in to continue.' : 'An admin activates new accounts before the first question.'}
           </p>
@@ -82,7 +80,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
           </form>
           <p className="mt-6 text-center text-sm text-muted">
             {isLogin ? 'New here? ' : 'Already have an account? '}
-            <Link to={isLogin ? '/register' : '/login'} className="font-semibold text-brand hover:underline">
+            <Link to={isLogin ? '/register' : '/login'} className="font-medium text-brand hover:underline">
               {isLogin ? 'Create an account' : 'Sign in'}
             </Link>
           </p>

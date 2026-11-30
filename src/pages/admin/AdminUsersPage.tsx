@@ -32,10 +32,10 @@ export default function AdminUsersPage() {
         title="Users"
         sub="New accounts wait here until you activate them."
         action={
-          <label className="flex h-9 items-center gap-2 rounded-lg bg-white/20 px-3 text-white focus-within:bg-white/30">
+          <label className="flex h-9 items-center gap-2 rounded-lg bg-panel px-3 text-ink shadow-[var(--shadow-card)] focus-within:ring-2 focus-within:ring-brand/20">
             <Search className="size-4" aria-hidden />
             <span className="sr-only">Filter by email</span>
-            <input value={q} onChange={e => setQ(e.target.value)} placeholder="Filter by email" className="w-44 bg-transparent text-sm placeholder:text-white/70 outline-none" />
+            <input value={q} onChange={e => setQ(e.target.value)} placeholder="Filter by email" className="w-44 bg-transparent text-sm placeholder:text-muted outline-none" />
           </label>
         }
       />

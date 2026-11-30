@@ -19,13 +19,12 @@ export default function PendingPage() {
   return (
     <div className="mx-auto mt-6 max-w-lg">
       <div className="list-col p-2">
-        <h2 className="px-2 pb-2 pt-1 text-sm font-semibold">Waiting for activation</h2>
+        <h2 className="px-2 pb-2 pt-1 text-sm font-medium text-muted">Waiting for activation</h2>
         <article className="card p-5 sm:p-6">
-          <span className="mb-3 flex gap-1"><span className="h-2 w-10 rounded-full bg-label-yellow" /><span className="h-2 w-10 rounded-full bg-label-blue" /></span>
           <div className="flex items-start gap-3">
             <Clock className="mt-0.5 size-6 shrink-0 text-brand" aria-hidden />
             <div>
-              <h1 className="text-lg font-bold">Your account is almost ready</h1>
+              <h1 className="font-serif text-2xl">Your account is almost ready</h1>
               <p className="mt-1 text-sm text-muted">
                 Every new account is checked by an admin before it can ask questions.
                 You're signed in as <strong className="text-ink">{me.email}</strong> — as soon as an admin

@@ -1,50 +1,60 @@
 @import 'tailwindcss';
 
 /*
- * Design language: a board. Bold blue→violet gradient backdrop, light-grey lists (columns), white lifted cards,
- * friendly coloured labels. Inspired by kanban tools — own colours, own logo, system fonts.
+ * Design language: a calm, warm writing desk. Ivory page, a quiet sidebar with the chat history, one centred
+ * conversation column, answers as plain serif text (no bubble), the user's turn in a soft beige bubble, a clay accent.
+ * Inspired by modern AI-chat apps (the language, never another product's name, logo or fonts) — own logo, system fonts.
  * Dark mode: the system's, or the user's choice (html.dark).
  */
 @theme {
-  --color-brand: #1f5bd8;
-  --color-brand-strong: #1747b0;
-  --color-brand-soft: #e6eefc;
-  --color-board-from: #1f5bd8;
-  --color-board-to: #7b3fe4;
-  --color-surface: #f4f5f7;
-  --color-list: #ebecf0;
-  --color-panel: #ffffff;
-  --color-line: #dfe1e6;
-  --color-ink: #172b4d;
-  --color-muted: #5e6c84;
-  --color-danger: #c9372c;
-  --color-ok: #1f845a;
-  --color-label-green: #4bce97;
-  --color-label-yellow: #f5cd47;
-  --color-label-orange: #fea362;
-  --color-label-red: #f87168;
-  --color-label-purple: #9f8fef;
-  --color-label-blue: #579dff;
+  --color-brand: #c6613f;          /* clay — buttons, links, focus */
+  --color-brand-strong: #ad5132;
+  --color-brand-soft: #f3e7df;
+  --color-surface: #faf9f5;        /* page */
+  --color-sidebar: #f4f2eb;
+  --color-list: #f4f2eb;           /* grouped sections (old "lists") */
+  --color-panel: #ffffff;          /* cards, composer */
+  --color-bubble: #efece3;         /* the user's turn */
+  --color-line: #e6e2d6;
+  --color-ink: #1f1e1b;
+  --color-muted: #75726a;
+  --color-danger: #b3352b;
+  --color-ok: #3f7d4e;
+  --color-label-green: #b9d7b0;
+  --color-label-yellow: #ecd9a0;
+  --color-label-orange: #f0c2a4;
+  --color-label-red: #eeb2a8;
+  --color-label-purple: #d2c6e6;
+  --color-label-blue: #bcd2e8;
   --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --shadow-card: 0 1px 1px rgb(9 30 66 / 0.25), 0 0 1px rgb(9 30 66 / 0.31);
-  --shadow-lift: 0 8px 16px -4px rgb(9 30 66 / 0.25), 0 0 1px rgb(9 30 66 / 0.31);
+  --font-serif: ui-serif, 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, Cambria, 'Times New Roman', serif;
+  --shadow-card: 0 1px 2px rgb(31 30 27 / 0.04), 0 0 0 1px var(--color-line);
+  --shadow-lift: 0 6px 20px -6px rgb(31 30 27 / 0.12), 0 0 0 1px var(--color-line);
 }
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
   html.dark {
-    --color-brand: #579dff;
-    --color-brand-strong: #85b8ff;
-    --color-brand-soft: #1c2b41;
-    --color-board-from: #0d2a63;
-    --color-board-to: #3b1d74;
-    --color-surface: #1d2125;
-    --color-list: #101214;
-    --color-panel: #22272b;
-    --color-line: #38414a;
-    --color-ink: #dee4ea;
-    --color-muted: #9fadbc;
+    --color-brand: #d97757;
+    --color-brand-strong: #e48d6f;
+    --color-brand-soft: #3a2c25;
+    --color-surface: #262624;
+    --color-sidebar: #1f1e1d;
+    --color-list: #2b2a27;
+    --color-panel: #30302e;
+    --color-bubble: #141413;
+    --color-line: #3d3c38;
+    --color-ink: #f2f0e8;
+    --color-muted: #a3a097;
+    --color-danger: #e5685c;
+    --color-ok: #79b487;
+    --color-label-green: #4d6b47;
+    --color-label-yellow: #6e6033;
+    --color-label-orange: #77503a;
+    --color-label-red: #74433d;
+    --color-label-purple: #564a6b;
+    --color-label-blue: #3f5670;
     color-scheme: dark;
   }
   html { -webkit-tap-highlight-color: transparent; }
@@ -52,17 +62,29 @@
   :focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
 }
 
+/* page backdrop (kept as a name: screens used to sit on a gradient board) */
 @utility board-bg {
-  background-image: linear-gradient(135deg, var(--color-board-from) 0%, var(--color-board-to) 100%);
+  background: var(--color-surface);
 }
 @utility card {
   background: var(--color-panel);
-  border-radius: 10px;
+  border-radius: 12px;
   box-shadow: var(--shadow-card);
 }
 @utility list-col {
   background: var(--color-list);
   border-radius: 14px;
+}
+/* filter chips / tabs: the chosen one sits on a card, the others are quiet text */
+@utility chip-on {
+  background: var(--color-panel);
+  color: var(--color-ink);
+  box-shadow: var(--shadow-card);
+}
+@utility chip-off {
+  color: var(--color-muted);
+  &:hover { background: rgb(0 0 0 / 0.05); color: var(--color-ink); }
+  :where(.dark) &:hover { background: rgb(255 255 255 / 0.07); }
 }
 
 @keyframes fadein { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
@@ -84,14 +106,18 @@
   .streaming > :last-child::after { animation: none; }
 }
 
-/* Chat answers (markdown) */
-.prose-answer { line-height: 1.65; overflow-wrap: anywhere; }
+/* Chat answers (markdown): serif body text, like a well-set page */
+.prose-answer { font-family: var(--font-serif); font-size: 1.0625rem; line-height: 1.7; overflow-wrap: anywhere; }
+.prose-answer li { margin: 0.25em 0; }
+.prose-answer code, .prose-answer pre { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.prose-answer th { font-family: var(--font-sans); font-size: 0.9em; }
 .prose-answer p { margin: 0.5em 0; }
 .prose-answer ul { list-style: disc; padding-left: 1.25em; margin: 0.5em 0; }
 .prose-answer ol { list-style: decimal; padding-left: 1.25em; margin: 0.5em 0; }
 .prose-answer a { color: var(--color-brand); text-decoration: underline; }
-.prose-answer code { font-size: 0.9em; background: var(--color-brand-soft); padding: 0.1em 0.3em; border-radius: 4px; }
-.prose-answer pre { overflow-x: auto; background: var(--color-brand-soft); padding: 0.75em; border-radius: 8px; }
+.prose-answer code { font-size: 0.88em; background: var(--color-bubble); padding: 0.1em 0.3em; border-radius: 4px; }
+.prose-answer pre { overflow-x: auto; background: var(--color-bubble); padding: 0.85em 1em; border-radius: 10px; font-size: 0.85em; }
 .prose-answer table { display: block; overflow-x: auto; border-collapse: collapse; margin: 0.5em 0; }
 .prose-answer th, .prose-answer td { border: 1px solid var(--color-line); padding: 0.35em 0.6em; text-align: left; }
-.prose-answer h1, .prose-answer h2, .prose-answer h3 { font-weight: 700; margin: 0.8em 0 0.3em; }
+.prose-answer h1, .prose-answer h2, .prose-answer h3 { font-weight: 600; margin: 1em 0 0.35em; }
+.prose-answer blockquote { border-left: 3px solid var(--color-line); padding-left: 0.9em; color: var(--color-muted); }

@@ -58,7 +58,7 @@ export default function AdminQualityPage() {
             <div className="flex gap-1">
               {([['negative', ThumbsDown], ['positive', ThumbsUp], [undefined, null]] as const).map(([l, Icon]) => (
                 <button key={l ?? 'all'} onClick={() => setLabel(l)} aria-pressed={label === l}
-                  className={`inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-semibold ${label === l ? 'bg-brand text-white dark:text-slate-950' : 'bg-brand-soft'}`}>
+                  className={`inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-semibold ${label === l ? 'bg-brand text-white' : 'bg-brand-soft'}`}>
                   {Icon ? <Icon className="size-3.5" /> : 'All'}
                 </button>
               ))}

@@ -18,20 +18,20 @@ export function useThinkingWord(active: boolean) {
   return THINKING_WORDS[i];
 }
 
-/** iMessage-like "typing" bubble: three bouncing dots + the playful word + the backend's real step. */
+/** Where the answer will appear: three pulsing clay dots + the playful word, and the backend's real step under it. */
 export function ThinkingBubble({ step }: { step?: string }) {
   const word = useThinkingWord(true);
   return (
-    <div className="flex flex-col items-start gap-1" role="status" aria-label={step ?? 'Thinking'}>
-      <div className="flex items-center gap-2 rounded-2xl rounded-bl-md bg-panel px-3.5 py-2.5 shadow-[var(--shadow-card)]">
+    <div className="flex flex-col items-start gap-1 py-1" role="status" aria-label={step ?? 'Thinking'}>
+      <div className="flex items-center gap-2.5">
         <span className="flex gap-1" aria-hidden>
           {[0, 1, 2].map(d => (
-            <span key={d} className="size-2 animate-bounce rounded-full bg-muted/70" style={{ animationDelay: `${d * 150}ms`, animationDuration: '1s' }} />
+            <span key={d} className="size-1.5 animate-pulse rounded-full bg-brand" style={{ animationDelay: `${d * 200}ms`, animationDuration: '1.2s' }} />
           ))}
         </span>
-        <span key={word} className="animate-[fadein_.35s_ease] text-sm font-medium text-ink">{word}…</span>
+        <span key={word} className="animate-[fadein_.35s_ease] font-serif text-[15px] italic text-muted">{word}…</span>
       </div>
-      {step && <span className="pl-2 text-xs text-muted">{step}</span>}
+      {step && <span className="pl-[34px] text-xs text-muted">{step}</span>}
     </div>
   );
 }

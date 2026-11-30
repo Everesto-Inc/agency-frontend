@@ -48,7 +48,7 @@ export default function AdminGuardrailsPage() {
           <div className="flex gap-1" role="group" aria-label="Period">
             {[1, 7, 30, 90].map(d => (
               <button key={d} onClick={() => setDays(d)} className={clsx('h-9 rounded-lg px-3 text-sm font-semibold',
-                days === d ? 'bg-white text-ink' : 'bg-white/20 text-white hover:bg-white/30')}>{d === 1 ? '24 h' : `${d} d`}</button>
+                days === d ? 'chip-on' : 'chip-off')}>{d === 1 ? '24 h' : `${d} d`}</button>
             ))}
           </div>
         }

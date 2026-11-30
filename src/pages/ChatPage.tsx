@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import { ArrowUp, Bot, History, Lock, Paperclip, Plus, Sparkles, Square, ThumbsDown, ThumbsUp, X } from 'lucide-react';
+import { ArrowUp, Bot, ChevronDown, Paperclip, Sparkles, Square, ThumbsDown, ThumbsUp, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import Markdown, { type Components } from 'react-markdown';
 import { apiUrl } from '@/config';
@@ -9,9 +9,10 @@ import { useNavigate, useParams } from 'react-router';
 import { api, unwrap } from '@/api/client';
 import { streamChat, type ChatEvent } from '@/api/chatStream';
 import { messageOf } from '@/api/errors';
-import { ChatHistory, CONVERSATIONS_KEY } from '@/components/ChatHistory';
+import { CONVERSATIONS_KEY } from '@/components/ChatHistory';
+import { Logo } from '@/components/Layout';
 import { ThinkingBubble } from '@/components/Thinking';
-import { Alert, BoardHeader, Label, Spinner, type LabelColor } from '@/components/ui';
+import { Alert, Spinner, type LabelColor } from '@/components/ui';
 import { num, usd } from '@/lib/format';
 import { acceptPictures, loadPrivatePicture, MAX_PICTURES, pick, uploadPicture, type Picked } from '@/lib/pictures';
 
@@ -77,7 +78,6 @@ export default function ChatPage() {
     const s = newSession(); known.current.add(s); return s;
   });
   const [title, setTitle] = useState<string | null>(null);
-  const [drawer, setDrawer] = useState(false);
   const [picked, setPicked] = useState<Picked[]>([]);   // chosen, NOT uploaded yet (that happens on Send)
   const [pickNote, setPickNote] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -93,7 +93,7 @@ export default function ChatPage() {
     queryFn: () => unwrap(api.GET('/api/v1/conversations/{conversation_id}', { params: { path: { conversation_id: conversationId! } } })),
   });
   useEffect(() => {
-    if (!conversationId) { if (!busy && turns.length) reset(false); return; }
+    if (!conversationId) { if (turns.length) reset(false); return; }
     if (conversationId === session) return;
     abort.current?.abort();
   }, [conversationId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -183,136 +183,144 @@ export default function ChatPage() {
   function reset(go = true) {
     abort.current?.abort();
     const s = newSession(); known.current.add(s);
-    setTurns([]); setTitle(null); setSession(s); setDrawer(false);
+    setTurns([]); setTitle(null); setSession(s);
     if (go) navigate('/');
   }
 
   const loading = !!conversationId && !known.current.has(conversationId) && opened.isPending;
+  const empty = !loading && !opened.error && turns.length === 0;
+
+  const composer = (
+    <form onSubmit={send} onDragOver={e => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={onDrop}
+      className={clsx('rounded-2xl bg-panel p-2.5 shadow-[var(--shadow-lift)] transition focus-within:shadow-[0_6px_24px_-6px_rgb(31_30_27/0.18),0_0_0_1px_var(--color-line)]',
+        dragging && 'ring-2 ring-brand')}>
+      {dragging && <p className="px-2 pb-1 text-sm font-medium text-brand">Drop the picture to add it</p>}
+      {picked.length > 0 && (
+        <ul className="flex gap-2 px-1 pb-2" aria-label="Pictures to send">
+          {picked.map(p => (
+            <li key={p.key} className="relative">
+              <img src={p.url} alt={p.name} className="size-16 rounded-lg border border-line object-cover" />
+              <button type="button" onClick={() => unpick(p.key)} aria-label={`Remove ${p.name}`}
+                className="absolute -right-1.5 -top-1.5 inline-flex size-5 items-center justify-center rounded-full bg-ink text-surface shadow">
+                <X className="size-3" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {pickNote && <p className="px-2 pb-1 text-xs text-danger" role="status">{pickNote}</p>}
+      <label htmlFor="prompt" className="sr-only">Your question</label>
+      <textarea
+        id="prompt" rows={1} value={prompt} onChange={e => setPrompt(e.target.value)} onKeyDown={onKey} onPaste={onPaste}
+        placeholder={empty ? 'How can I help you today?' : topic ? `Reply to ${nameOf(topic)}…` : 'Reply…'}
+        className="block max-h-60 min-h-12 w-full resize-none bg-transparent px-2 pt-1.5 text-base text-ink outline-none placeholder:text-muted field-sizing-content"
+      />
+      <div className="flex items-center gap-1.5">
+        <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden
+          onChange={e => { addFiles([...(e.target.files ?? [])]); e.target.value = ''; }} />
+        <button type="button" onClick={() => fileInput.current?.click()} disabled={picked.length >= MAX_PICTURES}
+          aria-label="Add a picture" title={`Add a picture (or paste / drop one) — up to ${MAX_PICTURES}`}
+          className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-line text-muted hover:bg-black/5 hover:text-ink disabled:opacity-40 dark:hover:bg-white/5">
+          <Paperclip className="size-4" />
+        </button>
+        <AssistantPicker topics={topics.data ?? []} value={topic} onChange={setTopic} />
+        {busy ? (
+          <button type="button" onClick={() => abort.current?.abort()} aria-label="Stop"
+            className="inline-flex size-9 items-center justify-center rounded-lg bg-ink text-surface"><Square className="size-3.5 fill-current" /></button>
+        ) : (
+          <button type="submit" disabled={!prompt.trim() && picked.length === 0} aria-label="Send"
+            className="inline-flex size-9 items-center justify-center rounded-lg bg-brand text-white transition hover:bg-brand-strong disabled:opacity-40"><ArrowUp className="size-[18px]" /></button>
+        )}
+      </div>
+    </form>
+  );
+
+  if (empty) {
+    return (
+      <div className="mx-auto flex min-h-[calc(100dvh-3.5rem)] w-full max-w-2xl flex-col justify-center px-4 py-10 md:min-h-dvh">
+        <h1 className="mb-8 flex items-center justify-center gap-3 text-center font-serif text-3xl text-ink sm:text-[40px]">
+          <Logo className="size-8 shrink-0 sm:size-9" /> {greeting()}
+        </h1>
+        {composer}
+        <Empty onPick={setPrompt} />
+      </div>
+    );
+  }
 
   return (
-    <>
-      <BoardHeader
-        title={title ?? 'Ask the agency'}
-        sub={title ? undefined : 'Auto picks the right assistant — or choose one.'}
-        action={
-          <div className="flex gap-2">
-            <button onClick={() => setDrawer(true)} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-white/20 px-3 text-sm font-semibold text-white hover:bg-white/30 md:hidden">
-              <History className="size-4" /> Chats
-            </button>
-            {(turns.length > 0 || conversationId) && (
-              <button onClick={() => reset()} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-white/20 px-3 text-sm font-semibold text-white hover:bg-white/30">
-                <Plus className="size-4" /> New chat
-              </button>
-            )}
-          </div>
-        }
-      />
+    <div className="mx-auto flex min-h-[calc(100dvh-3.5rem)] w-full max-w-3xl flex-col px-4 md:min-h-dvh">
+      {title && (
+        <div className="sticky top-14 z-10 -mx-4 bg-surface/90 px-4 py-3 backdrop-blur md:top-0">
+          <h1 className="truncate text-center text-sm font-medium text-ink" title={title}>{title}</h1>
+        </div>
+      )}
 
-      <div className="flex flex-col gap-3 md:flex-row md:items-start">
-        {/* history: a list on tablet/desktop */}
-        <aside className="list-col hidden p-2 md:sticky md:top-18 md:block md:max-h-[calc(100dvh-6rem)] md:w-72 md:shrink-0" aria-label="Chat history">
-          <ChatHistory activeId={conversationId} onNew={() => reset()} />
-        </aside>
-
-        {/* history: a drawer on phones */}
-        {drawer && (
-          <div className="fixed inset-0 z-30 md:hidden" role="dialog" aria-modal="true" aria-label="Chat history">
-            <button className="absolute inset-0 bg-black/40" aria-label="Close" onClick={() => setDrawer(false)} />
-            <div className="list-col absolute inset-y-0 left-0 flex w-[85%] max-w-sm flex-col rounded-l-none p-2 pt-[max(0.75rem,env(safe-area-inset-top))] shadow-[var(--shadow-lift)]">
-              <ChatHistory activeId={conversationId} onNew={() => reset()} onNavigate={() => setDrawer(false)} onClose={() => setDrawer(false)} />
+      <div className="flex-1 space-y-6 pb-6 pt-4" aria-live="polite">
+        {loading && <Spinner label="Opening the conversation" />}
+        {opened.error && <Alert>{messageOf(opened.error)}</Alert>}
+        {turns.map(t => (
+          <div key={t.id} className="space-y-5">
+            <div className={clsx('ml-auto w-fit max-w-[85%] animate-[fadein_.25s_ease] rounded-2xl bg-bubble px-4 py-2.5',
+              t.prompt === null ? 'italic text-muted' : 'text-ink')}>
+              {t.pictures && t.pictures.length > 0 && <PictureStrip pictures={t.pictures} />}
+              <p className="whitespace-pre-wrap">{t.prompt ?? 'Question text removed after the retention period'}</p>
             </div>
-          </div>
-        )}
-
-        {/* the conversation */}
-        <section className="list-col flex min-h-[60dvh] min-w-0 flex-1 flex-col p-2" aria-label="Conversation">
-          {/* assistants as chips */}
-          <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-2" role="group" aria-label="Assistant">
-            <Chip active={topic === null} onClick={() => setTopic(null)} color="blue"><Sparkles className="size-3.5" /> Auto</Chip>
-            {(topics.data ?? []).map((t, i) => (
-              <Chip key={t.topic} active={topic === t.topic} disabled={!t.entitled} onClick={() => setTopic(t.topic)} color={COLORS[i % COLORS.length]}
-                title={t.entitled ? t.description : 'Not in your plan'}>
-                {t.display_name}{!t.entitled && <Lock className="size-3" />}
-              </Chip>
-            ))}
-          </div>
-
-          <div className="flex-1 space-y-2 p-1" aria-live="polite">
-            {loading && <Spinner label="Opening the conversation" />}
-            {opened.error && <Alert>{messageOf(opened.error)}</Alert>}
-            {!loading && turns.length === 0 && <Empty onPick={setPrompt} />}
-            {turns.map(t => (
-              <div key={t.id} className="space-y-2">
-                <div className={clsx('ml-auto w-fit max-w-[85%] animate-[fadein_.25s_ease] rounded-2xl rounded-br-md px-3.5 py-2 shadow-[var(--shadow-card)]',
-                  t.prompt === null ? 'bg-panel italic text-muted' : 'bg-brand text-white dark:text-slate-950')}>
-                  {t.pictures && t.pictures.length > 0 && <PictureStrip pictures={t.pictures} />}
-                  <p className="whitespace-pre-wrap">{t.prompt ?? 'Question text removed after the retention period'}</p>
-                </div>
-                {!t.answer && !t.error && !t.done ? (
-                  <ThinkingBubble step={t.status !== 'Thinking' ? t.status : undefined} />
-                ) : (
-                  <article className="w-fit max-w-[95%] animate-[fadein_.25s_ease] rounded-2xl rounded-bl-md bg-panel p-3 shadow-[var(--shadow-card)] sm:max-w-[85%] sm:p-4">
-                    {t.topic && <div className="mb-1.5"><Label color={colorOf(t.topic)}>{nameOf(t.topic)}</Label></div>}
-                    {t.answer ? (
-                      <div className={clsx('prose-answer text-[15px]', !t.done && 'streaming')}>
-                        <Markdown remarkPlugins={[remarkGfm]} components={MD_COMPONENTS}>{t.answer}</Markdown>
-                      </div>
-                    ) : t.done && !t.error && <p className="text-sm italic text-muted">Answer text removed after the retention period</p>}
-                    {t.error && <Alert>{t.error}</Alert>}
-                    {t.done && t.tokens != null && (
-                      <AnswerFooter models={t.models} tokens={t.tokens} cost={t.cost}
-                        rate={t.requestId && !t.error ? <Rating session={session} turn={t} onRated={f => update(t.id, x => ({ ...x, feedback: f }))} /> : null} />
-                    )}
-                  </article>
-                )}
-              </div>
-            ))}
-            <div ref={bottom} />
-          </div>
-
-          <form onSubmit={send} onDragOver={e => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={onDrop}
-            className={clsx('card sticky bottom-20 mt-2 p-2 md:bottom-3', dragging && 'ring-2 ring-brand')}>
-            {dragging && <p className="px-2 pb-1 text-sm font-semibold text-brand">Drop the picture to add it</p>}
-            {picked.length > 0 && (
-              <ul className="flex gap-2 px-1 pb-2" aria-label="Pictures to send">
-                {picked.map(p => (
-                  <li key={p.key} className="relative">
-                    <img src={p.url} alt={p.name} className="size-16 rounded-lg border border-line object-cover" />
-                    <button type="button" onClick={() => unpick(p.key)} aria-label={`Remove ${p.name}`}
-                      className="absolute -right-1.5 -top-1.5 inline-flex size-5 items-center justify-center rounded-full bg-ink text-white shadow">
-                      <X className="size-3" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {pickNote && <p className="px-2 pb-1 text-xs text-red-600 dark:text-red-400" role="status">{pickNote}</p>}
-            <div className="flex items-end gap-2">
-            <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden
-              onChange={e => { addFiles([...(e.target.files ?? [])]); e.target.value = ''; }} />
-            <button type="button" onClick={() => fileInput.current?.click()} disabled={picked.length >= MAX_PICTURES}
-              aria-label="Add a picture" title={`Add a picture (or paste / drop one) — up to ${MAX_PICTURES}`}
-              className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-brand-soft hover:text-ink disabled:opacity-40">
-              <Paperclip className="size-5" />
-            </button>
-            <label htmlFor="prompt" className="sr-only">Your question</label>
-            <textarea
-              id="prompt" rows={1} value={prompt} onChange={e => setPrompt(e.target.value)} onKeyDown={onKey} onPaste={onPaste}
-              placeholder={topic ? `Ask ${nameOf(topic)}…` : 'Ask anything…'}
-              className="max-h-40 min-h-11 flex-1 resize-none bg-transparent px-2 py-2.5 text-base outline-none placeholder:text-muted field-sizing-content"
-            />
-            {busy ? (
-              <button type="button" onClick={() => abort.current?.abort()} aria-label="Stop"
-                className="inline-flex size-11 items-center justify-center rounded-lg bg-ink text-white"><Square className="size-4" /></button>
+            {!t.answer && !t.error && !t.done ? (
+              <ThinkingBubble step={t.status !== 'Thinking' ? t.status : undefined} />
             ) : (
-              <button type="submit" disabled={!prompt.trim() && picked.length === 0} aria-label="Send"
-                className="inline-flex size-11 items-center justify-center rounded-lg bg-brand text-white disabled:opacity-40 dark:text-slate-950"><ArrowUp className="size-5" /></button>
+              <article className="group animate-[fadein_.25s_ease]">
+                {t.topic && (
+                  <div className="mb-1 flex items-center gap-1.5 text-xs font-medium text-muted">
+                    <span className={clsx('size-2 rounded-full', `bg-label-${colorOf(t.topic)}`)} />{nameOf(t.topic)}
+                  </div>
+                )}
+                {t.answer ? (
+                  <div className={clsx('prose-answer text-ink', !t.done && 'streaming')}>
+                    <Markdown remarkPlugins={[remarkGfm]} components={MD_COMPONENTS}>{t.answer}</Markdown>
+                  </div>
+                ) : t.done && !t.error && <p className="text-sm italic text-muted">Answer text removed after the retention period</p>}
+                {t.error && <div className="mt-2"><Alert>{t.error}</Alert></div>}
+                {t.done && t.tokens != null && (
+                  <AnswerFooter models={t.models} tokens={t.tokens} cost={t.cost}
+                    rate={t.requestId && !t.error ? <Rating session={session} turn={t} onRated={f => update(t.id, x => ({ ...x, feedback: f }))} /> : null} />
+                )}
+              </article>
             )}
-            </div>
-          </form>
-        </section>
+          </div>
+        ))}
+        <div ref={bottom} />
       </div>
-    </>
+
+      <div className="sticky bottom-0 z-10 -mx-4 bg-gradient-to-t from-surface from-70% to-transparent px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4">
+        {composer}
+        <p className="mt-2 text-center text-[11px] text-muted">Assistants can be wrong — check the sources they cite.</p>
+      </div>
+    </div>
+  );
+}
+
+function greeting(now = new Date()) {
+  const h = now.getHours();
+  return h < 5 ? 'Up late?' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+}
+
+type Topic = { topic: string; display_name: string; description?: string | null; entitled: boolean };
+
+/** Which assistant answers: Auto (the gateway routes) or one the plan includes. Sits in the composer. */
+function AssistantPicker({ topics, value, onChange }: { topics: Topic[]; value: string | null; onChange: (t: string | null) => void }) {
+  return (
+    <label className="relative ml-auto inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-sm text-muted hover:bg-black/5 hover:text-ink dark:hover:bg-white/5">
+      <Sparkles className="size-3.5" aria-hidden />
+      <span className="sr-only">Assistant</span>
+      <select value={value ?? ''} onChange={e => onChange(e.target.value || null)}
+        className="max-w-44 cursor-pointer appearance-none truncate bg-transparent pr-4 text-sm text-ink outline-none field-sizing-content [&>option]:bg-panel">
+        <option value="">Auto</option>
+        {topics.map(t => (
+          <option key={t.topic} value={t.topic} disabled={!t.entitled}>{t.display_name}{t.entitled ? '' : ' (not in your plan)'}</option>
+        ))}
+      </select>
+      <ChevronDown className="pointer-events-none absolute right-2 size-3.5" aria-hidden />
+    </label>
   );
 }
 
@@ -339,11 +347,11 @@ function SentPicture({ pic }: { pic: SentPic }) {
     return () => { ctl.abort(); if (made) URL.revokeObjectURL(made); };
   }, [pic.url, pic.path]);
   const label = pic.description ? `Your picture — the assistant saw: ${pic.description}` : 'Your picture';
-  if (failed) return <span className="inline-flex size-24 items-center justify-center rounded-lg bg-white/20 p-1 text-center text-[11px]">Picture deleted</span>;
-  if (!src) return <span className="size-24 animate-pulse rounded-lg bg-white/20" aria-label="Loading picture" />;
+  if (failed) return <span className="inline-flex size-24 items-center justify-center rounded-lg bg-black/5 p-1 text-center text-[11px]">Picture deleted</span>;
+  if (!src) return <span className="size-24 animate-pulse rounded-lg bg-black/5" aria-label="Loading picture" />;
   return (
     <a href={src} target="_blank" rel="noreferrer" title={label}>
-      <img src={src} alt={label} className="size-24 rounded-lg border border-white/40 object-cover sm:size-28" />
+      <img src={src} alt={label} className="size-24 rounded-lg border border-line object-cover sm:size-28" />
     </a>
   );
 }
@@ -367,7 +375,7 @@ function Rating({ session, turn, onRated }: { session: string; turn: Turn; onRat
   };
   const btn = (s: -1 | 1, Icon: typeof ThumbsUp, label: string) => (
     <button type="button" onClick={() => click(s)} aria-pressed={score === s} aria-label={label} title={label} disabled={rate.isPending}
-      className={clsx('inline-flex size-7 items-center justify-center rounded-md transition hover:bg-brand-soft',
+      className={clsx('inline-flex size-7 items-center justify-center rounded-md transition hover:bg-black/5 dark:hover:bg-white/5',
         score === s ? (s === 1 ? 'text-green-600' : 'text-red-500') : 'text-muted')}>
       <Icon className={clsx('size-4', score === s && 'fill-current')} />
     </button>
@@ -380,7 +388,7 @@ function Rating({ session, turn, onRated }: { session: string; turn: Turn; onRat
           <label htmlFor={`why-${turn.id}`} className="sr-only">What was wrong?</label>
           <input id={`why-${turn.id}`} autoFocus value={comment} onChange={e => setComment(e.target.value)} maxLength={500}
             placeholder="What was wrong? (optional)" className="h-7 w-52 rounded-md border border-line bg-surface px-2 text-xs text-ink" />
-          <button type="submit" className="h-7 rounded-md bg-brand px-2 text-xs font-semibold text-white dark:text-slate-950">Send</button>
+          <button type="submit" className="h-7 rounded-md bg-brand px-2 text-xs font-medium text-white">Send</button>
         </form>
       )}
       {sent && <span className="ml-1 text-green-600">Thanks — noted</span>}
@@ -393,13 +401,13 @@ function Rating({ session, turn, onRated }: { session: string; turn: Turn; onRat
 /** Under every answer: which model(s) answered, tokens, cost. */
 function AnswerFooter({ models = [], tokens, cost, rate }: { models?: ModelUse[]; tokens: number; cost?: number; rate?: ReactNode }) {
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line pt-2 text-xs text-muted">
+    <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
       {rate}
       {models.length > 0 && (
         <span className="flex flex-wrap items-center gap-1" title="Models that wrote this answer (via the model gateway)">
           <Bot className="size-3.5" aria-label="Answered by" />
           {models.map(m => (
-            <span key={m.model} className="rounded bg-brand-soft px-1.5 py-0.5 font-mono text-[11px] text-ink">
+            <span key={m.model} className="rounded-md bg-bubble px-1.5 py-0.5 font-mono text-[11px] text-ink">
               {m.model}{m.calls && m.calls > 1 ? ` ×${m.calls}` : ''}
             </span>
           ))}
@@ -411,21 +419,6 @@ function AnswerFooter({ models = [], tokens, cost, rate }: { models?: ModelUse[]
   );
 }
 
-function Chip({ active, disabled, onClick, color, title, children }:
-  { active: boolean; disabled?: boolean; onClick: () => void; color: LabelColor; title?: string; children: React.ReactNode }) {
-  return (
-    <button type="button" onClick={onClick} disabled={disabled} aria-pressed={active} title={title}
-      className={clsx(
-        'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-semibold transition',
-        active ? 'bg-ink text-white dark:bg-white dark:text-slate-900' : 'bg-panel shadow-[var(--shadow-card)] hover:shadow-[var(--shadow-lift)]',
-        disabled && 'cursor-not-allowed opacity-50',
-      )}>
-      {!active && <span className={clsx('size-2 rounded-full', `bg-label-${color}`)} />}
-      {children}
-    </button>
-  );
-}
-
 const EXAMPLES = [
   'Range and battery of the 2024 Hyundai Ioniq 5 in Germany?',
   'Cheapest Sony WH-1000XM5 in France right now?',
@@ -434,13 +427,16 @@ const EXAMPLES = [
 
 function Empty({ onPick }: { onPick: (s: string) => void }) {
   return (
-    <div className="grid gap-2 p-1 sm:grid-cols-3">
-      {EXAMPLES.map(x => (
-        <button key={x} type="button" onClick={() => onPick(x)} className="card p-3 text-left text-sm hover:shadow-[var(--shadow-lift)]">
-          <span className="mb-1.5 block h-2 w-8 rounded-full bg-label-blue" />{x}
-        </button>
-      ))}
-      <p className="text-xs text-muted sm:col-span-3">
+    <div className="mt-4 space-y-4">
+      <div className="flex flex-wrap justify-center gap-2">
+        {EXAMPLES.map(x => (
+          <button key={x} type="button" onClick={() => onPick(x)}
+            className="rounded-full border border-line bg-surface px-3.5 py-1.5 text-left text-sm text-ink/80 transition hover:border-muted/40 hover:bg-panel hover:text-ink">
+            {x}
+          </button>
+        ))}
+      </div>
+      <p className="text-center text-xs text-muted">
         EV data: electricity prices <a className="underline" href="https://ec.europa.eu/eurostat" target="_blank" rel="noreferrer">Eurostat</a> ·
         fuel prices <a className="underline" href="https://energy.ec.europa.eu/data-and-analysis/weekly-oil-bulletin_en" target="_blank" rel="noreferrer">EU Weekly Oil Bulletin</a> ·
         car specs <a className="underline" href="https://github.com/KilowattApp/open-ev-data" target="_blank" rel="noreferrer">Open EV Data</a> (MIT) · anything else is checked on its source page.

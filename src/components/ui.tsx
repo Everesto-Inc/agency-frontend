@@ -9,10 +9,10 @@ export function Button({ variant = 'primary', busy, className, children, ...rest
       {...rest}
       disabled={rest.disabled || busy}
       className={clsx(
-        'inline-flex min-h-10 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60',
-        variant === 'primary' && 'bg-brand text-white shadow-[var(--shadow-card)] hover:bg-brand-strong dark:text-slate-950',
+        'inline-flex min-h-10 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-60',
+        variant === 'primary' && 'bg-brand text-white hover:bg-brand-strong',
         variant === 'subtle' && 'text-ink hover:bg-black/5 dark:hover:bg-white/10',
-        variant === 'light' && 'bg-white/20 text-white hover:bg-white/30',
+        variant === 'light' && 'bg-panel text-ink shadow-[var(--shadow-card)] hover:bg-bubble',
         variant === 'danger' && 'bg-danger text-white hover:opacity-90',
         className,
       )}
@@ -28,12 +28,12 @@ export function Input({ label, hint, className, ...rest }: InputHTMLAttributes<H
   return (
     <div className="space-y-1.5">
       <label className="block space-y-1.5">
-        <span className="text-xs font-bold uppercase tracking-wide text-muted">{label}</span>
+        <span className="text-sm font-medium text-ink">{label}</span>
         <input
           {...rest}
           aria-describedby={hint ? hintId : undefined}
           className={clsx(
-            'block min-h-11 w-full rounded-lg border-2 border-line bg-panel px-3 text-base placeholder:text-muted focus:border-brand focus:outline-none sm:text-sm',
+            'block min-h-11 w-full rounded-xl border border-line bg-panel px-3 text-base placeholder:text-muted focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 sm:text-sm',
             className,
           )}
         />
@@ -44,7 +44,7 @@ export function Input({ label, hint, className, ...rest }: InputHTMLAttributes<H
   );
 }
 
-/** A white lifted card (the unit of the board). */
+/** A card: white on the ivory page, hairline border. */
 export function Card({ children, className, labels }: { children: ReactNode; className?: string; labels?: LabelColor[] }) {
   return (
     <article className={clsx('card p-3', className)}>
@@ -56,13 +56,13 @@ export function Card({ children, className, labels }: { children: ReactNode; cla
   );
 }
 
-/** A board list (column): title + cards. Fixed width on wide screens, full width on phones. */
+/** A group (column): title + cards. Fixed width on wide screens, full width on phones. */
 export function List({ title, count, action, children, className }:
   { title: ReactNode; count?: number; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <section className={clsx('list-col flex w-full shrink-0 flex-col p-2 md:w-72', className)}>
       <header className="flex items-center justify-between gap-2 px-2 pb-2 pt-1">
-        <h2 className="text-sm font-semibold">
+        <h2 className="text-sm font-medium">
           {title}{count != null && <span className="ml-1.5 font-normal text-muted">{count}</span>}
         </h2>
         {action}
@@ -72,7 +72,7 @@ export function List({ title, count, action, children, className }:
   );
 }
 
-/** Lists side by side (scroll sideways on tablet/desktop), stacked on phones. */
+/** Groups side by side (scroll sideways on tablet/desktop), stacked on phones. */
 export function Board({ children }: { children: ReactNode }) {
   return <div className="flex flex-col gap-3 md:flex-row md:items-start md:overflow-x-auto md:pb-3">{children}</div>;
 }
@@ -86,7 +86,7 @@ const LABEL_BG: Record<LabelColor, string> = {
 /** A coloured label with text (plan, role, status). */
 export function Label({ color, children }: { color: LabelColor; children: ReactNode }) {
   return (
-    <span className={clsx('inline-flex items-center rounded px-1.5 py-0.5 text-xs font-semibold text-slate-900', LABEL_BG[color])}>
+    <span className={clsx('inline-flex items-center rounded-md px-1.5 py-0.5 text-xs font-medium text-ink', LABEL_BG[color])}>
       {children}
     </span>
   );
@@ -95,8 +95,8 @@ export function Label({ color, children }: { color: LabelColor; children: ReactN
 export function Metric({ label, value, sub }: { label: string; value: ReactNode; sub?: ReactNode }) {
   return (
     <Card>
-      <div className="text-xs font-semibold text-muted">{label}</div>
-      <div className="mt-1 text-2xl font-bold tabular-nums">{value}</div>
+      <div className="text-xs font-medium text-muted">{label}</div>
+      <div className="mt-1 font-serif text-2xl tabular-nums">{value}</div>
       {sub && <div className="mt-0.5 text-xs text-muted">{sub}</div>}
     </Card>
   );
@@ -113,21 +113,22 @@ export function Alert({ tone = 'danger', children }: { tone?: 'danger' | 'info' 
   );
 }
 
-export function Spinner({ label = 'Loading', light }: { label?: string; light?: boolean }) {
+/** `light` is kept for old call sites (screens used to sit on a dark gradient); it no longer changes anything. */
+export function Spinner({ label = 'Loading' }: { label?: string; light?: boolean }) {
   return (
-    <div className={clsx('flex items-center justify-center gap-2 py-10 text-sm', light ? 'text-white/80' : 'text-muted')} role="status">
+    <div className="flex items-center justify-center gap-2 py-10 text-sm text-muted" role="status">
       <Loader2 className="size-4 animate-spin" aria-hidden /> {label}…
     </div>
   );
 }
 
-/** Title row on the gradient board. */
+/** Title row of a screen: serif title, quiet subtitle. */
 export function BoardHeader({ title, sub, action }: { title: string; sub?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="mb-4 flex flex-wrap items-center justify-between gap-3 text-white">
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h1 className="text-xl font-bold drop-shadow-sm sm:text-2xl">{title}</h1>
-        {sub && <p className="mt-0.5 text-sm text-white/80">{sub}</p>}
+        <h1 className="font-serif text-2xl text-ink sm:text-[28px]">{title}</h1>
+        {sub && <p className="mt-1 text-sm text-muted">{sub}</p>}
       </div>
       {action}
     </div>

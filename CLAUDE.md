@@ -24,24 +24,29 @@ Rule from the platform: **every new account must be activated by an admin** befo
 | Routing | react-router (declarative), one lazy chunk per screen | the login page loads ~100 KB gzipped |
 | Charts / answers | Recharts (lazy, usage screens only) · react-markdown + remark-gfm (chat only) | heavy libs never on the first page |
 
-## Design language — a board, not a template
+## Design language — a calm writing desk
 
-Inspired by kanban boards (Trello-like **language**, never its name, logo or fonts):
+Inspired by modern AI-chat apps (Claude-like **language**: warm palette, sidebar, serif answers — never another
+product's name, logo, icons or fonts). Tokens in `src/index.css` (light + dark), components in `src/components/ui.tsx`.
 
-- **Gradient board** backdrop (`board-bg`: brand blue → violet), header bar of dark glass on top.
-- **Lists** (`list-col`, light grey columns) holding **cards** (`card`: white, rounded, slight shadow, lift on hover).
-- Coloured **labels** (`Label`, the 6 `label-*` colours) for plan, role, status, assistant.
-- Screens are boards where it fits: Users = *Waiting for activation / Active / Disabled*; Usage + Overview = lists of
-  metric cards; Account = Profile / Password / Your data; Chat = an Assistants list + one wide conversation list.
-- **Chat is iMessage-like**: my question = blue bubble right, answer = white bubble left with the assistant's label;
-  while waiting, a **typing bubble** (3 bouncing dots + a rotating playful word from our own list in
-  `src/components/Thinking.tsx` — never copy another product's words) + the backend's real step underneath;
-  while streaming, a blinking caret.
-- Own logo (`Logo` in `Layout.tsx`, `public/favicon.svg`), system font stack, light + dark (`html.dark`).
-- Mobile first: lists stack on phones, sit side by side (scroll sideways) from `md`; bottom tab bar on phones,
-  tabs in the header from `md`; touch targets ≥ 40 px; inputs 16 px on phones (no iOS zoom);
-  `prefers-reduced-motion` turns the animations off.
-- Don't: generic centered-card SaaS look, purple-gradient-everything, emoji-heavy copy, stock illustrations.
+- **Palette**: ivory page `surface`, slightly darker `sidebar`, white `panel` cards with a hairline `line` border,
+  beige `bubble` for the user's turn, **clay** `brand` accent (send button, New chat, links, focus, charts).
+  Dark: warm charcoal, same clay. Labels are muted pastels.
+- **Type**: system sans for UI; system **serif** (`font-serif`) for answers, screen titles, big numbers, the greeting.
+- **Frame** (`Layout.tsx`): left **sidebar** — logo, New chat, Advisor/Usage/Account/Admin, **Recents** (the chat
+  history, `ChatHistory.tsx`: search, Pinned/Today/… groups, ⋯ menu = pin/rename/delete), account + theme + sign out at
+  the bottom. Collapsible to an icon rail (`agency.sidebar.collapsed`). Phone: top bar (menu · logo · new chat), the
+  sidebar as a drawer. Non-chat screens get a padded container; the chat lays out its own column.
+- **Chat**: one centred column (max 3xl). Empty chat = greeting + composer in the middle + example prompts.
+  My turn = beige bubble right; the answer = **no bubble**, serif text, assistant name as a small dot + label,
+  footer 👍/👎 · models · tokens · cost. Composer = rounded white box: textarea, picture button, assistant picker
+  (Auto or one assistant), clay send / dark stop. Waiting = 3 pulsing clay dots + a rotating word from our own list
+  (`Thinking.tsx` — never copy another product's words) + the backend's real step.
+- **Screens**: `BoardHeader` = serif title + muted subtitle; `List`/`Board`/`Card` = quiet grouped cards;
+  tabs and filters use `chip-on` / `chip-off`.
+- Own logo (`Logo` in `Layout.tsx`, `public/favicon.svg`): two cards on a clay square.
+- Mobile first: touch targets ≥ 40 px, inputs 16 px on phones (no iOS zoom), `prefers-reduced-motion` stops animations.
+- Don't: gradients, heavy shadows, saturated colours, emoji-heavy copy, stock illustrations.
 
 ## Backend API it uses (agency-backend, edge gateway)
 
@@ -111,7 +116,7 @@ Backend locally: `../agency-backend` → `docker compose up -d`; add `http://loc
 |---|---|
 | `src/api/` | `client.ts` (typed client, token refresh), `chatStream.ts` (SSE), `errors.ts`, `tokens.ts`, `schema.d.ts` (generated) |
 | `src/auth/AuthContext.tsx` | session state, login / register / logout, `isActivated`, `isAdmin` |
-| `src/components/` | `ui.tsx` (Button, Input, Card, List, Board, Label, Metric, …), `Layout.tsx`, `Thinking.tsx`, `DailyChart.tsx`, `MonthPicker.tsx` |
+| `src/components/` | `ui.tsx` (Button, Input, Card, List, Board, Label, Metric, …), `Layout.tsx` (sidebar frame), `ChatHistory.tsx` (Recents), `Thinking.tsx`, `DailyChart.tsx`, `MonthPicker.tsx` |
 | `src/pages/` | `AuthPage`, `PendingPage`, `ChatPage`, `UsagePage`, `AccountPage`, `admin/AdminUsersPage`, `admin/AdminOverviewPage` |
 | `nginx/` | `default.conf.template` (routes, caching, `/config.js`, `/healthz`), `security-headers.inc.template` (CSP etc.) |
 | `ci/test.sh` | CI test command |

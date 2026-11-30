@@ -55,7 +55,7 @@ export default function AdminRunsPage() {
       <div className="mb-3 flex flex-wrap gap-1.5">
         {[undefined, ...topics].map(t => (
           <button key={t ?? 'all'} onClick={() => setTopic(t)} className={clsx('h-8 rounded-full px-3 text-sm font-semibold',
-            topic === t ? 'bg-white text-ink' : 'bg-white/20 text-white hover:bg-white/30')}>{t ?? 'All'}</button>
+            topic === t ? 'chip-on' : 'chip-off')}>{t ?? 'All'}</button>
         ))}
       </div>
       {runs.isPending && <Spinner light />}

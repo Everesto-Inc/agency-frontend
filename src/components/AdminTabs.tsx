@@ -13,14 +13,14 @@ const TABS = [
   { to: '/admin/data', label: 'Data', icon: Database },
 ];
 
-/** The admin pages, as chips under the board header (one "Admin" item in the main nav). */
+/** The admin pages, as tabs under the screen title (one "Admin" item in the main nav). */
 export function AdminTabs() {
   return (
     <nav className="-mx-1 mb-3 flex gap-1.5 overflow-x-auto px-1 pb-1" aria-label="Admin">
       {TABS.map(({ to, label, icon: Icon, end }) => (
         <NavLink key={to} to={to} end={end} className={({ isActive }) => clsx(
-          'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold transition',
-          isActive ? 'bg-white text-ink shadow' : 'bg-white/20 text-white hover:bg-white/30',
+          'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-sm font-medium transition',
+          isActive ? 'chip-on' : 'chip-off',
         )}><Icon className="size-4" />{label}</NavLink>
       ))}
     </nav>
