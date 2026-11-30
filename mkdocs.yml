@@ -1,8 +1,21 @@
 site_name: Autonomous Agency — web app
-site_description: What the web app does, how it talks to the backend, how to run and deploy it
+site_description: What the web app does, how it is built, how it talks to the backend, how to run and deploy it
 repo_url: https://github.com/Everesto-Inc/agency-frontend
 edit_uri: edit/main/docs/
 nav:
   - Start here: index.md
+  - Architecture: architecture.md
+  - How the main flows work: flows.md
+  - State & data in the browser: state.md
+  - Design system: design.md
+  - Deployment & security: deployment.md
+  - Design decisions: decisions.md
 plugins:
   - techdocs-core
+markdown_extensions:
+  - admonition
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format

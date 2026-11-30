@@ -1,31 +1,41 @@
 # Autonomous Agency — web app
 
+> **For:** a developer new to this repo. Read this page, then [Architecture](architecture.md) and
+> [How the main flows work](flows.md) — after that you can trace any button to the backend.
+
 The face of the agency: people sign up, **wait for an admin to activate them**, then ask questions that the right
-assistant answers (streamed, with the cost shown). Admins activate accounts and watch cost and usage.
+assistant answers (streamed, with the cost shown), use the guided **Advisor** to switch to an electric car, and see
+what they used. Admins activate accounts and run the agency (cost, runs, guardrails, quality, settings,
+experiments, data).
+
+**Stack:** React 19 · TypeScript · Vite (static SPA) · Tailwind CSS 4 · TanStack Query · openapi-fetch (typed from
+the backend's OpenAPI) · served by nginx-unprivileged on port 8080.
 
 ## Screens
 
-| Screen | For | Backend calls |
-|---|---|---|
-| Sign in / Create account | everyone | `POST /api/v1/auth/login` · `/register` |
-| Waiting for activation | new accounts (plan `none`) | `GET /api/v1/auth/me` |
-| Chat | activated accounts | `GET /api/v1/topics` · `POST /api/v1/chat` (server-sent events) |
-| Usage | activated accounts | `GET /api/v1/dashboard/months` · `GET /api/v1/dashboard?month=` |
-| Account | everyone signed in | `PUT /api/v1/auth/me/password` · `GET /api/v1/auth/me/export` |
-| Admin → Users | admins | `GET /api/v1/admin/users` · `PUT …/plan` · `PUT …/password` · `POST …/disable` |
-| Admin → Overview | admins | `GET /api/v1/admin/dashboard/months` · `GET /api/v1/admin/dashboard?month=` |
+| Screen | Route | For | Main backend calls |
+|---|---|---|---|
+| Sign in / Create account | `/login`, `/register` | everyone | `POST /api/v1/auth/login` · `/register` |
+| Waiting for activation | `/` (plan `none`) | new accounts | `GET /api/v1/auth/me` |
+| Chat | `/`, `/c/:id` | activated | `GET /topics` · `POST /chat` (server-sent events) · `/conversations…` · `/images` |
+| Advisor — your switch to electric | `/advisor?s=` | activated | `POST /advisor/ev/sessions` · `…/answers` |
+| Usage | `/usage` | activated | `GET /dashboard/months` · `GET /dashboard?month=` |
+| Account (+ About you) | `/account` | everyone signed in | `PUT /auth/me/password` · `GET /auth/me/export` · `GET/DELETE /profile` |
+| Admin → Overview · Users · Runs · Guardrails · Quality · Settings · Experiments · Data | `/admin/*` | admins | `/api/v1/admin/*` |
 
-## How it talks to the backend
+## Run it
 
-- **Sign-in**: the backend returns an access token (15 min, kept in memory) and a rotating refresh token (kept in the
-  browser). When the access token expires, the app refreshes once and repeats the request — you stay signed in.
-- **Chat** streams: `routed` (which assistant) → `status` (what it's doing) → `token` (the answer, piece by piece)
-  → `usage` (tokens, cost) → `done`. While waiting the app shows a typing bubble with a playful word.
-- **Activation**: accounts on plan `none` see "Waiting for activation"; admins move them to *Active* on the Users board.
-- No secrets in the app. The backend address comes from the container setting `API_URL`.
+```bash
+nvm use 22
+npm install
+npm run dev:mock     # app + a FAKE API (mock/server.mjs, in memory) — no backend needed
+                     # any email signs in; emails starting with "admin" are admins; "Create account" = waiting
+npm run dev          # against a real backend (public/config.js → http://localhost:8000)
+npm test             # vitest
+bash ci/test.sh      # what CI runs: typecheck + tests + build + entry-chunk budget
+```
 
-## Run and deploy
-
-- Locally: `npm install && npm run dev` → <http://localhost:5173> (the backend must allow that origin in CORS).
-- CI: Loop builds `ghcr.io/everesto-inc/agency-frontend:sha-<7>` (tests, build, Semgrep, Trivy).
-- Deploy with Backstage *Create deployment*: port **8080**, health **/healthz**, config `API_URL`.
+!!! tip "Keep the mock in sync"
+    When the backend API changes: `npm run api:types` (regenerates `src/api/schema.d.ts` from
+    `../agency-backend/openapi/agency-edge-gateway.json`), fix the type errors, then update `mock/server.mjs` so
+    `dev:mock` keeps working for the next person.
