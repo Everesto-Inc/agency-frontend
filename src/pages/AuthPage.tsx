@@ -43,9 +43,6 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
     <div className="min-h-dvh bg-surface text-ink">
       <header className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
         <Brand />
-        <Link to={isLogin ? '/register' : '/login'} className="rounded-lg px-3 py-2 text-sm font-medium text-ink/80 hover:bg-black/5 hover:text-ink dark:hover:bg-white/5">
-          {isLogin ? 'Create account' : 'Sign in'}
-        </Link>
       </header>
 
       <main className="mx-auto grid max-w-6xl items-center gap-12 px-4 pb-12 pt-6 sm:px-6 md:grid-cols-[1.1fr_1fr] md:pt-16">
@@ -70,6 +67,17 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
         </section>
 
         <section className="card mx-auto w-full max-w-md p-6 shadow-[var(--shadow-lift)] sm:p-8">
+          {/* two tabs, the current one highlighted: always clear which form this is */}
+          <nav className="mb-6 grid grid-cols-2 gap-1 rounded-xl bg-black/5 p-1 dark:bg-white/5" aria-label="Sign in or create an account">
+            {([['/login', 'Sign in', isLogin], ['/register', 'Create account', !isLogin]] as const).map(([to, label, on]) => (
+              <Link key={to} to={to} aria-current={on ? 'page' : undefined}
+                className={on
+                  ? 'rounded-lg bg-panel py-2 text-center text-sm font-semibold text-ink shadow-[var(--shadow-card)]'
+                  : 'rounded-lg py-2 text-center text-sm font-medium text-muted hover:text-ink'}>
+                {label}
+              </Link>
+            ))}
+          </nav>
           <h2 className="font-serif text-[28px]">{isLogin ? 'Welcome back' : 'Create your account'}</h2>
           <p className="mt-1 text-sm text-muted">
             {isLogin ? 'Sign in to continue.' : 'An admin activates new accounts before the first question.'}
