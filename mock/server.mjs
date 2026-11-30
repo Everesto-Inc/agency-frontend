@@ -16,7 +16,10 @@ const day = d => `2026-11-${String(d).padStart(2, '0')}T09:00:00Z`;
 // ---- in-memory accounts ----------------------------------------------------------------------------------------
 const users = new Map(); // email → account
 const add = (email, plan, role = 'user', active = true, created = day(20)) =>
-  users.set(email, { id: uid(), email, plan, role, is_active: active, created_at: created, plan_expires_at: null });
+  users.set(email, { id: uid(), email, plan, role, is_active: active, created_at: created, plan_expires_at: null,
+    daily_question_limit: null, questions_today: 0 });
+const DEFAULT_QUESTIONS = 20;
+const limitOf = u => (u.role === 'admin' || u.role === 'service' ? null : u.daily_question_limit ?? DEFAULT_QUESTIONS);
 add('admin@everesto.live', 'pro', 'admin', true, day(1));
 add('maya@example.com', 'free', 'user', true, day(10));
 add('jules@shop.fr', 'pro', 'user', true, day(12));
@@ -34,6 +37,7 @@ const TOPICS = [
 const meOf = u => ({
   id: u.id, email: u.email, role: u.role, plan: u.plan, plan_display_name: PLAN_NAMES[u.plan] ?? u.plan,
   entitled_topics: TOPICS.filter(t => t.plans.includes(u.plan)).map(t => t.topic), max_model_tier: u.plan === 'pro' ? 'high' : 'low',
+  daily_question_limit: limitOf(u), questions_today: u.questions_today,
 });
 
 // token = "mock." + base64(email) — fine for a fake
@@ -277,7 +281,7 @@ http.createServer(async (req, res) => {
     const e = email.toLowerCase();
     if (!users.has(e)) add(e, e.startsWith('admin') ? 'pro' : 'free', e.startsWith('admin') ? 'admin' : 'user', true, day(25));
     const acc = users.get(e);
-    if (!acc.is_active) return fail(res, 401, 'UNAUTHORIZED', 'Invalid email or password');
+    if (!acc.is_active) return fail(res, 403, 'ACCOUNT_DISABLED', 'An admin has deactivated this account.');
     return send(res, 200, pairFor(acc));
   }
   if (m === 'POST' && p === '/api/v1/auth/register') {
@@ -290,6 +294,7 @@ http.createServer(async (req, res) => {
   if (m === 'POST' && p === '/api/v1/auth/refresh') {
     const { refresh_token = '' } = await body(req);
     const acc = userOf({ headers: { authorization: `Bearer ${refresh_token}` } });
+    if (acc && !acc.is_active) return fail(res, 403, 'ACCOUNT_DISABLED', 'An admin has deactivated this account.');
     return acc ? send(res, 200, pairFor(acc)) : fail(res, 401, 'UNAUTHORIZED', 'Session expired');
   }
   if (m === 'POST' && p === '/api/v1/auth/logout') return send(res, 204);
@@ -330,6 +335,11 @@ http.createServer(async (req, res) => {
   }
   if (m === 'POST' && p === '/api/v1/chat') {
     if (me.plan === 'none') return fail(res, 403, 'SUBSCRIPTION_REQUIRED', 'Your account is waiting for activation');
+    const limit = limitOf(me);
+    if (limit != null && me.questions_today >= limit) {
+      return fail(res, 429, 'QUOTA_EXCEEDED', `You've used your ${limit} questions for today. New questions are possible after 00:00 UTC.`);
+    }
+    me.questions_today += 1;
     const { prompt = '', topic, session_id = 'default', image_ids = [] } = await body(req);
     if (image_ids.length > 4 || image_ids.some(i => UPLOADS.get(i)?.owner !== me.email)) return fail(res, 400, 'BAD_REQUEST', 'Unknown picture');
     if (image_ids.length) await sleep(SLOW ? 2500 : 1200); // "looking at your picture" (vision model)
@@ -601,15 +611,18 @@ http.createServer(async (req, res) => {
   if (m === 'GET' && /^\/api\/v1\/admin\/runs\/[^/]+\/calls$/.test(p)) return send(res, 200, RUNS.find(r => r.request_id === p.split('/')[5])?.calls ?? []);
   if (m === 'GET' && p === '/api/v1/admin/users') {
     const plan = u.searchParams.get('plan');
-    return send(res, 200, [...users.values()].filter(x => !plan || x.plan === plan).sort((a, b) => b.created_at.localeCompare(a.created_at)));
+    return send(res, 200, [...users.values()].filter(x => !plan || x.plan === plan).sort((a, b) => b.created_at.localeCompare(a.created_at))
+      .map(x => ({ ...x, effective_question_limit: limitOf(x) })));
   }
-  const target = p.match(/^\/api\/v1\/admin\/users\/([^/]+)\/(plan|password|disable)$/);
+  const target = p.match(/^\/api\/v1\/admin\/users\/([^/]+)\/(plan|password|disable|enable|question-limit)$/);
   if (target) {
     const acc = [...users.values()].find(x => x.id === target[1]);
     if (!acc) return fail(res, 404, 'NOT_FOUND', 'User not found');
     const b = await body(req);
     if (target[2] === 'plan') { acc.plan = b.plan; return send(res, 200, { id: acc.id, plan: acc.plan, plan_expires_at: null }); }
     if (target[2] === 'disable') { acc.is_active = false; return send(res, 204); }
+    if (target[2] === 'enable') { acc.is_active = true; return send(res, 204); }
+    if (target[2] === 'question-limit') { acc.daily_question_limit = b.daily_question_limit ?? null; return send(res, 204); }
     return send(res, 204); // password: nothing to store in a fake
   }
   if (m === 'GET' && p === '/api/v1/admin/dashboard') {

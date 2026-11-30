@@ -27,8 +27,8 @@ export function App() {
   if (state.status === 'anonymous') {
     return (
       <Routes>
-        <Route path="/login" element={<AuthPage mode="login" />} />
-        <Route path="/register" element={<AuthPage mode="register" />} />
+        <Route path="/login" element={<AuthPage key="login" mode="login" />} />
+        <Route path="/register" element={<AuthPage key="register" mode="register" />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     );

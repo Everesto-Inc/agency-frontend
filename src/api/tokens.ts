@@ -5,6 +5,8 @@
 const REFRESH_KEY = 'agency.refresh';
 
 let access: string | null = null;
+/** Why the last session ended (shown once on the sign-in page). */
+let ended: 'disabled' | null = null;
 const listeners = new Set<() => void>();
 
 export const tokens = {
@@ -14,13 +16,17 @@ export const tokens = {
   },
   set(accessToken: string, refreshToken: string) {
     access = accessToken;
+    ended = null;
     try { localStorage.setItem(REFRESH_KEY, refreshToken); } catch { /* private mode: session only */ }
   },
-  clear() {
+  clear(reason: 'disabled' | null = null) {
     access = null;
+    ended = reason;
     try { localStorage.removeItem(REFRESH_KEY); } catch { /* ignore */ }
     listeners.forEach(l => l());
   },
+  /** 'disabled' = an admin deactivated the account while it was signed in (until the next sign-in). */
+  endReason: () => ended,
   /** Called when the session ends (logout, refresh rejected) — the app goes back to the login page. */
   onCleared(l: () => void) {
     listeners.add(l);

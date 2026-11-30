@@ -6,7 +6,7 @@ import { apiUrl } from '@/config';
 import remarkGfm from 'remark-gfm';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router';
-import { api, unwrap } from '@/api/client';
+import { api, unwrap, type Schemas } from '@/api/client';
 import { streamChat, type ChatEvent } from '@/api/chatStream';
 import { messageOf } from '@/api/errors';
 import { CONVERSATIONS_KEY } from '@/components/ChatHistory';
@@ -68,6 +68,7 @@ export default function ChatPage() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const topics = useQuery({ queryKey: ['topics'], queryFn: () => unwrap(api.GET('/api/v1/topics')) });
+  const quota = useQuery({ queryKey: QUOTA_KEY, queryFn: () => unwrap(api.GET('/api/v1/auth/me')) });
   const [topic, setTopic] = useState<string | null>(null); // null = auto-route
   const [turns, setTurns] = useState<Turn[]>([]);
   const [prompt, setPrompt] = useState('');
@@ -173,6 +174,7 @@ export default function ChatPage() {
     } finally {
       update(id, t => ({ ...t, done: true, status: undefined }));
       qc.invalidateQueries({ queryKey: CONVERSATIONS_KEY }); // the history shows it / moves it to the top
+      qc.invalidateQueries({ queryKey: QUOTA_KEY });          // questions left today
     }
   };
 
@@ -242,6 +244,7 @@ export default function ChatPage() {
           <Logo className="size-8 shrink-0 sm:size-9" /> {greeting()}
         </h1>
         {composer}
+        <QuestionsLeft me={quota.data} />
         <Empty onPick={setPrompt} />
       </div>
     );
@@ -293,10 +296,30 @@ export default function ChatPage() {
 
       <div className="sticky bottom-0 z-10 -mx-4 bg-gradient-to-t from-surface from-70% to-transparent px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4">
         {composer}
-        <p className="mt-2 text-center text-[11px] text-muted">Assistants can be wrong — check the sources they cite.</p>
+        <p className="mt-2 text-center text-[11px] text-muted">
+          Assistants can be wrong — check the sources they cite.{' '}
+          {quota.data && questionsLeftText(quota.data)}
+        </p>
       </div>
     </div>
   );
+}
+
+const QUOTA_KEY = ['me-quota'];
+
+/** Pure: "12 of 20 questions left today" · null when the account has no limit. */
+export function questionsLeftText(me: Pick<Schemas['Me'], 'daily_question_limit' | 'questions_today'>): string | null {
+  const limit = me.daily_question_limit;
+  if (limit == null) return null;
+  const left = Math.max(0, limit - (me.questions_today ?? 0));
+  return left === 0
+    ? `You've used today's ${limit} questions — new ones after 00:00 UTC.`
+    : `${left} of ${limit} question${limit === 1 ? '' : 's'} left today.`;
+}
+
+function QuestionsLeft({ me }: { me?: Schemas['Me'] }) {
+  const text = me && questionsLeftText(me);
+  return text ? <p className="mt-2 text-center text-xs text-muted">{text}</p> : null;
 }
 
 function greeting(now = new Date()) {

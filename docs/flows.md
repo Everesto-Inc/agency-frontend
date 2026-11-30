@@ -80,6 +80,12 @@ Visibility of conditional questions and "is this step complete" are pure functio
 
 ## 4. Admin: activate an account
 
-Admin → Users shows *Waiting for activation / Active / Disabled*. Activate = `PUT /admin/users/{id}/plan {plan}`;
+Admin → Users shows *Waiting for activation / Active / Deactivated*. Activate = `PUT /admin/users/{id}/plan {plan}`;
 the user's next `GET /auth/me` (or *Check again*) shows the assistants. Password reset = an admin sets a new one —
-the app sends no email.
+the app sends no email. ⋯ → **Daily questions** sets the account's limit (empty = default 20); each card shows
+"used / limit today". **Deactivate** signs the user out everywhere; their sign-in (or their open session's next
+refresh, 403 `ACCOUNT_DISABLED` → `tokens.clear('disabled')`) shows *An admin has deactivated this account* on the
+sign-in page. **Reactivate** on the Deactivated card undoes it.
+
+API errors: `unwrap` builds `ApiError` from the body openapi-fetch has already parsed (a body can be read once —
+cloning it afterwards throws). Validation errors name the field ("Email: …").

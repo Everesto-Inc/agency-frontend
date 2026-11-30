@@ -822,8 +822,31 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Disable a user and revoke their sessions */
+        /**
+         * Deactivate a user and revoke their sessions
+         * @description They are signed out everywhere; signing in shows "An admin has deactivated this account".
+         */
         post: operations["disable_user"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users/{user_id}/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reactivate a deactivated user
+         * @description They can sign in again with their old password; plan and question limit are unchanged.
+         */
+        post: operations["enable_user"];
         delete?: never;
         options?: never;
         head?: never;
@@ -860,6 +883,26 @@ export interface paths {
          * @description Integration point for a billing provider webhook (Stripe etc.).
          */
         put: operations["set_plan"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users/{user_id}/question-limit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set a user's daily question limit
+         * @description All assistants together, resets 00:00 UTC. Takes effect on the user's next question.
+         */
+        put: operations["set_question_limit"];
         post?: never;
         delete?: never;
         options?: never;
@@ -962,7 +1005,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** My account and plan */
+        /** My account, plan and questions left today */
         get: operations["me"];
         put?: never;
         post?: never;
@@ -1022,6 +1065,7 @@ export interface paths {
         /**
          * Get a new token pair
          * @description Refresh tokens are single-use. Re-using an old one revokes the whole session (theft detection).
+         *     A deactivated account gets 403 ACCOUNT_DISABLED (and loses every session).
          */
         post: operations["refresh_tokens"];
         delete?: never;
@@ -1325,11 +1369,24 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Daily Question Limit
+             * @description This account's own limit; null = the default
+             */
+            daily_question_limit: number | null;
+            /**
+             * Effective Question Limit
+             * @description Limit in force (own or default); null = not limited
+             */
+            effective_question_limit: number | null;
             /** Email */
             email: string;
             /** Id */
             id: string;
-            /** Is Active */
+            /**
+             * Is Active
+             * @description false = deactivated by an admin (can't sign in)
+             */
             is_active: boolean;
             /**
              * Plan
@@ -1338,6 +1395,11 @@ export interface components {
             plan: string;
             /** Plan Expires At */
             plan_expires_at: string | null;
+            /**
+             * Questions Today
+             * @description Answered questions today (UTC)
+             */
+            questions_today: number;
             /** Role */
             role: string;
         };
@@ -2355,6 +2417,11 @@ export interface components {
         };
         /** Me */
         Me: {
+            /**
+             * Daily Question Limit
+             * @description Questions per day, all assistants together; null = not limited
+             */
+            daily_question_limit?: number | null;
             /** Email */
             email: string;
             /**
@@ -2373,6 +2440,12 @@ export interface components {
             plan: string;
             /** Plan Display Name */
             plan_display_name: string;
+            /**
+             * Questions Today
+             * @description Answered questions today (UTC)
+             * @default 0
+             */
+            questions_today: number;
             /**
              * Role
              * @enum {string}
@@ -2600,6 +2673,14 @@ export interface components {
             updated_at: string;
             /** Value */
             value: unknown;
+        };
+        /** QuestionLimit */
+        QuestionLimit: {
+            /**
+             * Daily Question Limit
+             * @description Questions per day for this account; null = back to the default
+             */
+            daily_question_limit: number | null;
         };
         /** QuestionOut */
         QuestionOut: {
@@ -6108,6 +6189,15 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Bad request (e.g. unknown topic, malformed input) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Missing, invalid or expired access token */
             401: {
                 headers: {
@@ -6119,6 +6209,71 @@ export interface operations {
             };
             /** @description Authenticated but not allowed (code SUBSCRIPTION_REQUIRED: the plan doesn't include this topic; FORBIDDEN: admin only) */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation error: details.errors lists the offending fields */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    enable_user: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing, invalid or expired access token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authenticated but not allowed (code SUBSCRIPTION_REQUIRED: the plan doesn't include this topic; FORBIDDEN: admin only) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6229,6 +6384,66 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
+            };
+            /** @description Missing, invalid or expired access token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authenticated but not allowed (code SUBSCRIPTION_REQUIRED: the plan doesn't include this topic; FORBIDDEN: admin only) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation error: details.errors lists the offending fields */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    set_question_limit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuestionLimit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Missing, invalid or expired access token */
             401: {
@@ -6488,6 +6703,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description Authenticated but not allowed (code SUBSCRIPTION_REQUIRED: the plan doesn't include this topic; FORBIDDEN: admin only) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Validation error: details.errors lists the offending fields */
             422: {
                 headers: {
@@ -6737,6 +6961,15 @@ export interface operations {
             };
             /** @description Missing, invalid or expired access token */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authenticated but not allowed (code SUBSCRIPTION_REQUIRED: the plan doesn't include this topic; FORBIDDEN: admin only) */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

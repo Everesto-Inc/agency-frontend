@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
-import { messageOf } from '@/api/errors';
+import { Ban } from 'lucide-react';
+import { ApiError, messageOf } from '@/api/errors';
+import { tokens } from '@/api/tokens';
 import { useAuth } from '@/auth/AuthContext';
 import { Brand } from '@/components/Layout';
 import { Alert, Button, Input } from '@/components/ui';
@@ -16,17 +18,22 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  // deactivated: told by the sign-in itself, or the session was ended by an admin while open
+  const [disabled, setDisabled] = useState(() => tokens.endReason() === 'disabled');
   const isLogin = mode === 'login';
+  const code = error instanceof ApiError ? error.code : null;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setError(null);
+    setDisabled(false);
     try {
       await (isLogin ? login(email, password) : register(email, password));
     } catch (err) {
-      setError(messageOf(err));
+      if (err instanceof ApiError && err.code === 'ACCOUNT_DISABLED') setDisabled(true);
+      else setError(err);
     } finally {
       setBusy(false);
     }
@@ -67,6 +74,15 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
           <p className="mt-1 text-sm text-muted">
             {isLogin ? 'Sign in to continue.' : 'An admin activates new accounts before the first question.'}
           </p>
+          {disabled && (
+            <div role="alert" className="mt-5 flex gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-100">
+              <Ban className="mt-0.5 size-5 shrink-0" aria-hidden />
+              <div>
+                <p className="font-semibold">An admin has deactivated this account</p>
+                <p className="mt-0.5 opacity-90">You can't sign in with it for now. If you think this is a mistake, contact the admin who invited you.</p>
+              </div>
+            </div>
+          )}
           <form onSubmit={submit} className="mt-6 space-y-4">
             <Input label="Email" type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} />
             <Input
@@ -75,7 +91,15 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
               hint={isLogin ? undefined : 'At least 10 characters.'}
               value={password} onChange={e => setPassword(e.target.value)}
             />
-            {error && <Alert>{error}</Alert>}
+            {error != null && (
+              <Alert>
+                {code === 'CONFLICT' && !isLogin ? (
+                  <>This email already has an account. <Link to="/login" className="underline">Sign in instead</Link>.</>
+                ) : code === 'UNAUTHORIZED' && isLogin ? (
+                  <>Wrong email or password. New here? <Link to="/register" className="underline">Create an account</Link> first.</>
+                ) : messageOf(error)}
+              </Alert>
+            )}
             <Button type="submit" busy={busy} className="w-full">{isLogin ? 'Sign in' : 'Create account'}</Button>
           </form>
           <p className="mt-6 text-center text-sm text-muted">

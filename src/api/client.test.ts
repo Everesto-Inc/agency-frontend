@@ -1,4 +1,5 @@
-import { authFetch, refreshSession } from './client';
+import { api, authFetch, refreshSession, unwrap } from './client';
+import { ApiError } from './errors';
 import { tokens } from './tokens';
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -37,5 +38,34 @@ describe('authFetch', () => {
     expect(tokens.refresh()).toBeNull();
     expect(cleared).toHaveBeenCalled();
     off();
+  });
+
+  it('a deactivated account ends the session with the reason (shown on the sign-in page)', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json(403, { error: { code: 'ACCOUNT_DISABLED', message: 'An admin has deactivated this account.' } })));
+    expect(await refreshSession()).toBe(false);
+    expect(tokens.endReason()).toBe('disabled');
+    tokens.set('a9', 'r9');                       // the next sign-in forgets it
+    expect(tokens.endReason()).toBeNull();
+  });
+});
+
+describe('ApiError', () => {
+  it('says which field is wrong instead of "Invalid request"', async () => {
+    const e = await ApiError.from(json(422, { error: { code: 'VALIDATION_ERROR', message: 'Invalid request', details: { errors: [
+      { loc: ['body', 'email'], msg: 'value is not a valid email address: An email address must have an @-sign.' },
+      { loc: ['body', 'password'], msg: 'String should have at least 10 characters' },
+    ] } } }));
+    expect(e.message).toBe('Email: An email address must have an @-sign. · Password: String should have at least 10 characters');
+  });
+});
+
+describe('unwrap', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("turns an API refusal into the server's message (the body is read only once)", async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json(409, { error: { code: 'CONFLICT', message: 'Email already registered' } })));
+    const err = await unwrap(api.POST('/api/v1/auth/register', { body: { email: 'a@b.io', password: 'x'.repeat(10) } })).catch(e => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect([err.status, err.code, err.message]).toEqual([409, 'CONFLICT', 'Email already registered']);
   });
 });
