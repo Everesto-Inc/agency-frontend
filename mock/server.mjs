@@ -179,44 +179,76 @@ const body = req => new Promise(r => { let s = ''; req.on('data', c => (s += c))
 // ---- guided advisor (canned steps: must-know → one refining question → result), profile, admin data -------------
 const ADV = new Map();      // session id → { email, stage, answers }
 const PROFILE = new Map();  // email → Map(key → { domain, key, value, source, updated_at })
-const MUST = {
-  title: 'Find your electric car', intro: 'A few quick questions — one click each.', stage: 'must_know', candidates_left: 64,
-  questions: [
-    { key: 'budget', label: 'Budget for the new car?', help: 'The list price in France, before any bonus.', options: [
-      { id: 'lt20', label: 'under €20,000' }, { id: 'b20_30', label: '€20,000–30,000' }, { id: 'b30_40', label: '€30,000–40,000' },
-      { id: 'gt40', label: 'over €40,000' }, { id: 'unknown', label: "I don't know yet" }] },
-    { key: 'km_per_year', label: 'How much do you drive per year?', help: '', options: [
-      { id: 'lt8', label: 'under 8,000 km' }, { id: 'k8_15', label: '8,000–15,000 km' }, { id: 'k15_25', label: '15,000–25,000 km' },
-      { id: 'gt25', label: 'over 25,000 km' }, { id: 'unknown', label: "I don't know" }] },
-    { key: 'home_charging', label: 'Can you charge at home or at work?', help: '', options: [
-      { id: 'home', label: 'At home' }, { id: 'work', label: 'At work' }, { id: 'neither', label: 'Neither' }, { id: 'unknown', label: 'Not sure yet' }] },
-  ],
-};
+const Q = (key, label, help, options, when) => ({ key, label, help, options: options.map(([id, l]) => ({ id, label: l })), ...(when ? { when } : {}) });
+const CAR = { current_car: ['diesel', 'petrol', 'hybrid', 'phev'] };
+const MUSTS = [
+  { title: 'Your car today', intro: "We start from what you drive now — that's what your electric car is compared with, euro for euro.", questions: [
+    Q('current_car', 'What do you drive today?', "The car you'd replace. It's the baseline for your savings and CO₂.",
+      [['diesel', 'Diesel'], ['petrol', 'Petrol'], ['hybrid', 'Hybrid (not plug-in)'], ['phev', 'Plug-in hybrid'], ['none', 'No car yet']]),
+    Q('fuel_spend_month', 'Roughly what do you spend on fuel per month?', 'A rough figure from your bank statement is perfect.',
+      [['lt80', 'under €80'], ['f80_150', '€80–150'], ['f150_250', '€150–250'], ['gt250', 'over €250'], ['unknown', 'Not sure — work it out']], CAR),
+    Q('car_age', 'How old is it?', 'Age decides how much it costs to keep — and how much it is still worth.',
+      [['lt5', 'under 5 years'], ['a5_10', '5–10 years'], ['gt10', 'over 10 years'], ['unknown', "I'd rather not say"]], CAR)] },
+  { title: 'How you really drive', intro: "Your real days and trips decide how you'll charge. For most drivers it's simpler than they expect.", questions: [
+    Q('km_per_year', 'How far do you drive in a year?', 'The mileage on your last service is a good guide.',
+      [['lt8', 'under 8,000 km'], ['k8_15', '8,000–15,000 km'], ['k15_25', '15,000–25,000 km'], ['gt25', 'over 25,000 km'], ['unknown', "I don't know"]]),
+    Q('daily_km', 'On a typical day, how far do you drive?', 'Commute, school run, shopping — a normal weekday.',
+      [['lt30', 'under 30 km'], ['d30_80', '30–80 km'], ['d80_150', '80–150 km'], ['gt150', 'over 150 km'], ['unknown', 'It varies a lot']]),
+    Q('longest_trip', 'Your longest trip, a few times a year?', "Holidays, family visits. We'll show the charging stops in each car.",
+      [['lt300', 'under 300 km'], ['t300_600', '300–600 km'], ['gt600', 'over 600 km'], ['unknown', 'I rarely drive far']]),
+    Q('home_charging', 'Where does the car sleep at night?', 'Charging where the car already parks is the cheapest and easiest way.',
+      [['home', 'House with a garage or driveway'], ['flat', 'Flat with a private parking space'], ['work', 'In the street — but I can charge at work'],
+       ['neither', 'In the street'], ['unknown', 'Not sure yet']]),
+    Q('seats_needed', 'Who usually travels with you?', '', [['two', 'Mostly alone or with one person'], ['family', 'A family of up to 5'], ['seven', '6 or 7 people'], ['unknown', 'It depends']])] },
+  { title: "How you'd like to pay", intro: "Cash, loan or leasing — we match the cars to your budget the way you'll actually pay for it.", questions: [
+    Q('payment', 'How would you like to pay?', 'Most new cars in France are leased.',
+      [['cash', 'Pay in full'], ['loan', 'With a car loan'], ['lease', 'Leasing (LOA / LLD)'], ['unknown', 'Not decided yet']]),
+    Q('budget', 'Your budget for the car?', 'The list price in France, before any bonus or trade-in.',
+      [['lt20', 'under €20,000'], ['b20_30', '€20,000–30,000'], ['b30_40', '€30,000–40,000'], ['b40_60', '€40,000–60,000'], ['gt60', 'over €60,000'], ['unknown', "I don't know yet"]],
+      { payment: ['cash', 'loan', 'unknown'] }),
+    Q('budget_month', 'Your monthly budget?', "What you'd pay per month on a lease, insurance not included.",
+      [['lt250', 'under €250 a month'], ['m250_400', '€250–400 a month'], ['m400_600', '€400–600 a month'], ['gt600', 'over €600 a month'], ['unknown', "I don't know yet"]],
+      { payment: ['lease'] })] },
+].map((f, i) => ({ ...f, stage: 'must_know', candidates_left: 64, step: i + 1, steps: 3 }));
+const MUST = { questions: MUSTS.flatMap(f => f.questions) };
 const REFINE = {
-  title: 'Find your electric car', intro: '23 cars fit so far — one question to narrow it down.', stage: 'refine', candidates_left: 23,
-  questions: [{ key: 'body_type', label: 'What kind of car?', help: '', options: [
-    { id: 'city', label: 'Small city car', cars: 6 }, { id: 'family', label: 'Family car / estate', cars: 9 },
-    { id: 'suv', label: 'SUV', cars: 8 }, { id: 'any', label: 'No preference' }] }],
+  title: 'Your switch to electric', intro: '23 cars fit so far — one question to narrow it down.', stage: 'refine', candidates_left: 23, step: 1, steps: 1,
+  questions: [{ key: 'body_type', label: 'Which shape suits you?', help: '', options: [
+    { id: 'city', label: 'Compact city car', cars: 6 }, { id: 'family', label: 'Hatchback or estate', cars: 9 },
+    { id: 'suv', label: 'SUV / crossover', cars: 8 }, { id: 'any', label: 'No preference' }] }],
 };
 const RESULT = (answers) => ({
   candidates_left: 8,
   shortlist: [
     { entity: 'renault|5 e-tech', name: 'Renault 5 E-Tech', facts: { price_fr: 27990, range_km: 410, dc_kw: 100, consumption_kwh_100km: 14.9, body_type: 'city', factory_country: 'FR', year: 2025 },
-      unknown: [], annual_energy_eur: 562, why: ['€20,000–30,000', 'Small city car'] },
+      unknown: [], annual_energy_eur: 562, why: ['€20,000–30,000', 'Compact city car'], annual_saving_eur: 1238,
+      trip: { km: 500, stops: 2, minutes_per_stop: 30 }, overnight_km: { socket: 154, wallbox: 497 } },
     { entity: 'citroen|e-c3', name: 'Citroën ë-C3', facts: { price_fr: 23300, range_km: 320, dc_kw: 100, consumption_kwh_100km: 16.5, body_type: 'city', factory_country: 'SK', year: 2025 },
-      unknown: [], annual_energy_eur: 622, why: ['€20,000–30,000', 'Small city car'] },
+      unknown: [], annual_energy_eur: 622, why: ['€20,000–30,000', 'Compact city car'], annual_saving_eur: 1178,
+      trip: { km: 500, stops: 2, minutes_per_stop: 25 }, overnight_km: { socket: 139, wallbox: 448 } },
     { entity: 'leapmotor|t03', name: 'Leapmotor T03', facts: { range_km: 265, dc_kw: 48, consumption_kwh_100km: 15.8, body_type: 'city', year: 2025 },
-      unknown: ['price_fr'], annual_energy_eur: 596, why: ['Small city car'] },
+      unknown: ['price_fr'], annual_energy_eur: 596, why: ['Compact city car'], annual_saving_eur: 1204,
+      trip: { km: 500, stops: 3, minutes_per_stop: 35 }, overnight_km: { socket: 146, wallbox: 468 } },
   ],
+  switch: answers.current_car === 'none' ? { current: 'No car yet', fuel: null, annual_fuel_eur: null, litres_per_year: null, co2_avoided_kg: null, years: 5, typical_day: '30–80 km',
+      insights: ['No car to replace: you start directly with the lowest running costs on the road.'] }
+    : { current: 'Diesel', fuel: 'diesel', annual_fuel_eur: 1800, litres_per_year: 1000, co2_avoided_kg: 2680, years: 5, typical_day: '30–80 km', insights: [
+      'Every litre of diesel puts about 2.7 kg of CO₂ out of the exhaust. An electric car puts out none.',
+      'Past 10 years, big repairs are only a matter of time. This is the cheapest moment to switch rather than repair.',
+      'A 30–80 km day is covered by one night on an ordinary home socket — no special installation needed.',
+      'Home charging is the cheapest energy a car can run on: plug in at night, leave full every morning.'] },
   answers: Object.entries(answers).map(([k, v]) => ({ question: OPTIONS[k]?.label ?? k, source: v === 'unknown' ? 'default' : 'form',
     answer: OPTIONS[k]?.options.find(o => o.id === v)?.label ?? v })),
   assumptions: ['Costs use 15,000 km per year (the middle of your range).', 'Electricity 0.2516 €/kWh (Eurostat); public charging costs more and is not included.',
+    'Fuel today: 150 € a month (the middle of your answer) × 12.',
+    'CO₂ avoided = exhaust CO₂ of the fuel no longer burned (2.68 kg per litre of diesel); making the battery and the electricity are not counted.',
+    'Trips: motorway range ≈ 75% of the official range, leave at 100 %, stop at 10 %, charge to 80 % — an estimate, weather and speed change it.',
     "Some values aren't known yet for some cars — they are being looked up; those cars were kept rather than hidden."],
 });
 const OPTIONS = Object.fromEntries([...MUST.questions, ...REFINE.questions].map(q => [q.key, q]));
 const VALUES = { lt20: { max: 20000 }, b20_30: { min: 20000, max: 30000 }, b30_40: { min: 30000, max: 40000 }, gt40: { min: 40000 },
   lt8: { min: 4000, max: 8000 }, k8_15: { min: 8000, max: 15000 }, k15_25: { min: 15000, max: 25000 }, gt25: { min: 25000, max: 35000 } };
-const advStep = (sid, a) => a.stage === 'must' ? { session_id: sid, domain: 'ev', kind: 'form', form: MUST }
+const advStep = (sid, a) => typeof a.stage === 'number' ? { session_id: sid, domain: 'ev', kind: 'form', form: MUSTS[a.stage] }
   : a.stage === 'refine' ? { session_id: sid, domain: 'ev', kind: 'form', form: REFINE }
   : { session_id: sid, domain: 'ev', kind: 'result', result: RESULT(a.answers) };
 const FACTS = [
@@ -366,7 +398,7 @@ http.createServer(async (req, res) => {
   if (m === 'POST' && p === '/api/v1/advisor/ev/sessions') {
     const sid = randomBytes(16).toString('hex');
     const saved = PROFILE.get(me.email);
-    const a = { email: me.email, stage: saved?.has('budget') ? 'refine' : 'must', answers: {} };
+    const a = { email: me.email, stage: saved?.has('payment') ? 'refine' : 0, answers: {} };
     ADV.set(sid, a);
     return send(res, 201, advStep(sid, a));
   }
@@ -382,7 +414,7 @@ http.createServer(async (req, res) => {
         PROFILE.get(me.email).set(k, { domain: 'ev', key: k, value: v === 'unknown' ? { option: v, value: 13000, default: true } : { option: v, value: VALUES[v] ?? v },
           source: v === 'unknown' ? 'default' : 'form', updated_at: new Date().toISOString() });
       }
-      a.stage = skip || a.stage === 'refine' ? 'result' : 'refine';
+      a.stage = skip || a.stage === 'refine' ? 'result' : typeof a.stage === 'number' && a.stage < MUSTS.length - 1 ? a.stage + 1 : 'refine';
     }
     return send(res, 200, advStep(adv[1], a));
   }

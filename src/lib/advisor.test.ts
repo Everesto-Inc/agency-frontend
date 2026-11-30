@@ -1,4 +1,4 @@
-import { complete, entityName, factRows, preferenceText, valueLabel, type Preference, type Step } from './advisor';
+import { co2Text, complete, entityName, factRows, preferenceText, shownAnswers, tripText, valueLabel, type Preference, type Step } from './advisor';
 
 describe('advisor helpers', () => {
   it('shows only known facts, in plain words', () => {
@@ -24,6 +24,23 @@ describe('advisor helpers', () => {
     expect(complete(step, { budget: 'b20_30', km_per_year: 'unknown' })).toBe(true);
   });
 
+  it('shows a question that depends on another answer only when that answer fits', () => {
+    const step = { form: { questions: [
+      { key: 'payment' }, { key: 'budget', when: { payment: ['cash', 'loan'] } }, { key: 'budget_month', when: { payment: ['lease'] } },
+    ] } } as unknown as Step;
+    expect(complete(step, { payment: 'lease' })).toBe(false);                       // monthly budget still missing
+    expect(complete(step, { payment: 'lease', budget_month: 'm250_400' })).toBe(true); // the total budget isn't asked
+    expect(shownAnswers(step, { payment: 'lease', budget: 'b20_30', budget_month: 'm250_400' }))
+      .toEqual({ payment: 'lease', budget_month: 'm250_400' });                     // answered, then hidden: not sent
+  });
+
+  it('says trips and CO2 in plain words', () => {
+    expect(tripText({ km: 800, stops: 3, minutes_per_stop: 50 })).toBe('800 km with 3 charging stops of about 50 min');
+    expect(tripText({ km: 250, stops: 0 })).toBe('250 km without stopping to charge');
+    expect(co2Text(3573)).toBe('3.6 t');
+    expect(co2Text(640)).toBe('640 kg');
+  });
+
   it('reads saved answers back as text', () => {
     const p = (value: unknown) => ({ domain: 'ev', key: 'k', value, source: 'form', updated_at: '' }) as Preference;
     expect(preferenceText(p({ option: 'b20_30', value: { min: 20000, max: 30000 } }))).toBe('20,000–30,000');
@@ -31,5 +48,8 @@ describe('advisor helpers', () => {
     expect(preferenceText(p({ option: 'suv', value: 'suv' }))).toBe('SUV');
     expect(preferenceText(p({ option: 'unknown', value: 13000, default: true }))).toBe('not known (an average is used)');
     expect(preferenceText(p('FR'))).toBe('FR');
+    expect(preferenceText(p({ option: 'diesel', value: { fuel: 'diesel', l_100km: 5.8 } }))).toBe('Diesel');
+    expect(preferenceText(p({ option: 'none', value: {} }))).toBe('No car yet');
+    expect(preferenceText(p({ option: 'lease', value: 'lease' }))).toBe('Leasing');
   });
 });

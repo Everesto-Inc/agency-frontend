@@ -1533,6 +1533,11 @@ export interface components {
              * @description Home charging at the official electricity price
              */
             annual_energy_eur?: number | null;
+            /**
+             * Annual Saving Eur
+             * @description Fuel today − home charging, per year
+             */
+            annual_saving_eur?: number | null;
             /** Entity */
             entity: string;
             /**
@@ -1544,6 +1549,15 @@ export interface components {
             };
             /** Name */
             name: string;
+            /**
+             * Overnight Km
+             * @description km added by one night at home: socket, wallbox
+             */
+            overnight_km?: {
+                [key: string]: number;
+            } | null;
+            /** @description The user's longest trip in this car (estimate) */
+            trip?: components["schemas"]["TripOut"] | null;
             /**
              * Unknown
              * @description Values you filtered on that aren't known yet for this car
@@ -2197,6 +2211,17 @@ export interface components {
              * @enum {string}
              */
             stage: "must_know" | "refine";
+            /**
+             * Step
+             * @description must-know: which form this is, of `steps`
+             * @default 1
+             */
+            step: number;
+            /**
+             * Steps
+             * @default 1
+             */
+            steps: number;
             /** Title */
             title: string;
         };
@@ -2589,6 +2614,13 @@ export interface components {
             label: string;
             /** Options */
             options: components["schemas"]["OptionOut"][];
+            /**
+             * When
+             * @description Show this question only once another answer in the same form is one of these options
+             */
+            when?: {
+                [key: string]: string[];
+            } | null;
         };
         /** QueueCounts */
         QueueCounts: {
@@ -2617,6 +2649,8 @@ export interface components {
             candidates_left: number;
             /** Shortlist */
             shortlist: components["schemas"]["ChoiceOut"][];
+            /** @description Your switch in numbers (null = nothing to compare with) */
+            switch?: components["schemas"]["SwitchOut"] | null;
         };
         /** ReviewBody */
         ReviewBody: {
@@ -3027,6 +3061,40 @@ export interface components {
             /** Session Id */
             session_id: string;
         };
+        /** SwitchOut */
+        SwitchOut: {
+            /** Annual Fuel Eur */
+            annual_fuel_eur?: number | null;
+            /**
+             * Co2 Avoided Kg
+             * @description Exhaust CO₂ of the fuel no longer burned, per year
+             */
+            co2_avoided_kg?: number | null;
+            /**
+             * Current
+             * @description What the user drives today (the answer)
+             */
+            current: string;
+            /**
+             * Fuel
+             * @description petrol · diesel · null = no car today
+             */
+            fuel?: string | null;
+            /**
+             * Insights
+             * @description What the answers mean for the switch
+             */
+            insights?: string[];
+            /** Litres Per Year */
+            litres_per_year?: number | null;
+            /**
+             * Typical Day
+             * @default
+             */
+            typical_day: string;
+            /** Years */
+            years: number;
+        };
         /** TestCreate */
         TestCreate: {
             /** Dataset Id */
@@ -3209,6 +3277,21 @@ export interface components {
             /** Days */
             days: number;
             total: components["schemas"]["UsageTotals"];
+        };
+        /** TripOut */
+        TripOut: {
+            /** Km */
+            km: number;
+            /**
+             * Minutes Per Stop
+             * @description 10→80 % at the car's fast-charging power
+             */
+            minutes_per_stop?: number | null;
+            /**
+             * Stops
+             * @description Fast-charging stops on the way (0 = none)
+             */
+            stops: number;
         };
         /** UpdateCheck */
         UpdateCheck: {
