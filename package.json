@@ -13,7 +13,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc -b",
-    "api:types": "openapi-typescript ../agency-backend/openapi/edge-gateway.json -o src/api/schema.d.ts"
+    "api:types": "openapi-typescript ../agency-backend/openapi/agency-edge-gateway.json -o src/api/schema.d.ts"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.107.1",

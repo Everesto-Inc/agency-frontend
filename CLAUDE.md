@@ -45,7 +45,7 @@ Inspired by kanban boards (Trello-like **language**, never its name, logo or fon
 
 ## Backend API it uses (agency-backend, edge gateway)
 
-Base URL = `API_URL` (runtime, see Deploy). Spec: `../agency-backend/openapi/edge-gateway.json`
+Base URL = `API_URL` (runtime, see Deploy). Spec: `../agency-backend/openapi/agency-edge-gateway.json`
 → types in `src/api/schema.d.ts` (`npm run api:types` — rerun after any backend API change, commit the result).
 
 | Area | Endpoint | Used by |

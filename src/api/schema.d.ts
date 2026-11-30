@@ -1347,7 +1347,7 @@ export interface components {
             by_model: components["schemas"]["ModelUsage"][];
             /** By Topic */
             by_topic: components["schemas"]["TopicBreakdown"][];
-            change: components["schemas"]["edge_gateway__schemas__Change"];
+            change: components["schemas"]["agency_edge_gateway__schemas__Change"];
             /**
              * Currency
              * @default USD
@@ -1868,7 +1868,7 @@ export interface components {
         /** DraftSection */
         DraftSection: {
             /** Changes */
-            changes: components["schemas"]["edge_gateway__routes_settings__Change"][];
+            changes: components["schemas"]["agency_edge_gateway__routes_settings__Change"][];
             /** Errors */
             errors?: {
                 [key: string]: string;
@@ -3292,7 +3292,7 @@ export interface components {
              * @description Sorted by cost, highest first
              */
             by_topic: components["schemas"]["TopicBreakdown"][];
-            change: components["schemas"]["edge_gateway__schemas__Change"];
+            change: components["schemas"]["agency_edge_gateway__schemas__Change"];
             /**
              * Currency
              * @default USD
@@ -3367,7 +3367,7 @@ export interface components {
             id: number;
         };
         /** Change */
-        edge_gateway__routes_settings__Change: {
+        agency_edge_gateway__routes_settings__Change: {
             /** Draft */
             draft?: unknown;
             /** Live */
@@ -3379,7 +3379,7 @@ export interface components {
          * Change
          * @description % change vs the previous month (null when the previous month was 0).
          */
-        edge_gateway__schemas__Change: {
+        agency_edge_gateway__schemas__Change: {
             /** Cost Usd Pct */
             cost_usd_pct: number | null;
             /** Runs Pct */
