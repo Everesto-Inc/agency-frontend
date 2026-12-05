@@ -8,11 +8,12 @@ on:
     branches: [main]
     paths-ignore: ['docs/**', 'mkdocs.yml', 'catalog-info.yaml', '*.md']   # docs/settings only → no rebuild
   pull_request:
+    paths-ignore: ['docs/**', 'mkdocs.yml', 'catalog-info.yaml', '*.md']
   workflow_dispatch:
 
 concurrency:
-  # pull requests: a newer push cancels the older run · main: every commit finishes (each one publishes an image)
-  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  # one run per branch: a newer push cancels the older run (a cancelled main run publishes nothing; the next one does)
+  group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -20,12 +21,13 @@ permissions:
 
 jobs:
   loop:
-    uses: Everesto-Inc/loop/.github/workflows/pipeline.yml@4d70c4efcdad7bd522d60fe13d6c324a83fe0936 # v1.1.2
+    uses: Everesto-Inc/loop/.github/workflows/pipeline.yml@ca1bb3ae15c896b0dfd8fd53f808eb8ee8f49390 # v1.2.0
     with:
       stack: docker
       runner: ubuntu-24.04-arm
       tests: true
       test-command: bash ci/test.sh   # typecheck + unit tests + build + entry-chunk budget (in node:22)
+      lint: true             # hadolint on the Dockerfile (no ESLint in this repo yet — add lint-command when there is)
       semgrep: true
       sonarqube: false
       trivy: report
